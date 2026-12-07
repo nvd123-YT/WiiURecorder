@@ -29,8 +29,19 @@ bool writeMonoWav(const std::string &path, const int16_t *samples,
         fwrite("data", 1, 4, file) == 4 && writeU32(file, dataBytes);
 
     if (ok) {
-        // Wii U is little-endian; PCM16 samples can be written directly.
-        ok = fwrite(samples, sizeof(int16_t), sampleCount, file) == sampleCount;
+        unsigned char block[4096];
+        size_t offset = 0;
+        while (offset < sampleCount && ok) {
+            size_t count = sampleCount - offset;
+            if (count > sizeof(block) / 2) count = sizeof(block) / 2;
+            for (size_t i = 0; i < count; ++i) {
+                uint16_t value = (uint16_t)samples[offset + i];
+                block[i * 2] = (unsigned char)(value & 0xFF);
+                block[i * 2 + 1] = (unsigned char)(value >> 8);
+            }
+            ok = fwrite(block, 2, count, file) == count;
+            offset += count;
+        }
     }
     if (fclose(file) != 0) ok = false;
     if (!ok) remove(path.c_str());
