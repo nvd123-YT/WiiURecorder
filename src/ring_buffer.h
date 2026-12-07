@@ -47,6 +47,7 @@ public:
     // Transfer pending save data (frames from a completed cycle) to caller.
     // Returns false if no pending save is available.
     bool takePendingSave(PendingSave &out);
+    bool hasPendingSave();
     void freePendingSave();
     void emergencyCycle();
     bool cycleAndSave();
