@@ -11,6 +11,7 @@ struct CapturedFrame {
     size_t   size;
     uint64_t timestamp;
     uint64_t audioWritePos;
+    uint64_t micWritePos;
     uint32_t width;
     uint32_t height;
 };
@@ -27,7 +28,7 @@ public:
     RingBuffer();
     ~RingBuffer();
 
-    bool push(uint8_t *jpegData, size_t jpegSize, uint64_t timestamp, uint64_t audioWritePos, uint32_t width, uint32_t height);
+    bool push(uint8_t *jpegData, size_t jpegSize, uint64_t timestamp, uint64_t audioWritePos, uint32_t width, uint32_t height, uint64_t micWritePos = 0);
 
     // Number of frames currently stored.
     uint32_t count() const { return mCount; }
