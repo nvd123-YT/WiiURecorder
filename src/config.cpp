@@ -4,6 +4,7 @@
 #include "ring_buffer.h"
 #include "save_thread.h"
 #include "audio_capture.h"
+#include "mic_capture.h"
 #include "capture_utils.h"
 #include "utils/logger.h"
 #include "utils/StringTools.h"
@@ -96,6 +97,17 @@ static void boolItemCallback(ConfigItemBoolean *item, bool newValue) {
     } else if (std::string_view(item->identifier) == SAVE_ON_BUFFER_END_CONFIG_STRING) {
         gSaveOnBufferEnd = newValue;
         WUPSStorageAPI::Store(item->identifier, gSaveOnBufferEnd);
+    } else if (std::string_view(item->identifier) == MIC_CAPTURE_CONFIG_STRING) {
+        gMicEnabled = newValue;
+        WUPSStorageAPI::Store(item->identifier, gMicEnabled);
+        if (gEnabled) {
+            if (gMicEnabled) {
+                if (!startMicrophoneCapture()) NotificationModule_AddErrorNotification(
+                    "WiiURecorder: GamePad microphone unavailable.");
+            } else {
+                stopMicrophoneCapture();
+            }
+        }
     } else if (std::string_view(item->identifier) == STOP_ON_AUTO_SAVE_CONFIG_STRING) {
         gStopOnAutoSave = newValue;
         WUPSStorageAPI::Store(item->identifier, gStopOnAutoSave);
@@ -227,6 +239,13 @@ static WUPSConfigAPICallbackStatus ConfigMenuOpenedCallback(WUPSConfigCategoryHa
             SAVE_ON_BUFFER_END_DEFAULT, gSaveOnBufferEnd,
             &boolItemCallback));
 
+        // GamePad microphone is an explicit opt-in and is off by default.
+        root.add(WUPSConfigItemBoolean::Create(
+            MIC_CAPTURE_CONFIG_STRING,
+            "Record GamePad microphone (OFF by default)",
+            MIC_CAPTURE_DEFAULT, gMicEnabled,
+            &boolItemCallback));
+
         // Stop recording after auto-save toggle
         root.add(WUPSConfigItemBoolean::Create(
             STOP_ON_AUTO_SAVE_CONFIG_STRING,
@@ -287,6 +306,8 @@ void InitNotificationModule() {
                                       gCaptureSource, CAPTURE_SOURCE_CONFIG_DEFAULT);
     WUPSStorageAPI::GetOrStoreDefault(SAVE_ON_BUFFER_END_CONFIG_STRING,
                                       gSaveOnBufferEnd, SAVE_ON_BUFFER_END_DEFAULT);
+    WUPSStorageAPI::GetOrStoreDefault(MIC_CAPTURE_CONFIG_STRING,
+                                      gMicEnabled, MIC_CAPTURE_DEFAULT);
     WUPSStorageAPI::GetOrStoreDefault(STOP_ON_AUTO_SAVE_CONFIG_STRING,
                                       gStopOnAutoSave, STOP_ON_AUTO_SAVE_DEFAULT);
     WUPSStorageAPI::GetOrStoreDefault(JPEG_QUALITY_CONFIG_STRING,
