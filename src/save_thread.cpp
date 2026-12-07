@@ -175,7 +175,7 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
                      (uint32_t)drcSamps, (uint32_t)tvSamps);
 
 		NotificationModule_AddInfoNotification(
-	    "\ue01e ScreenCapture: Saving video to SD card...");
+	    "\ue01e WiiURecorder: Saving video segment...");
 
             const char *storageRoot = (gStorageTarget == STORAGE_TARGET_USB)
                 ? WIIU_VIDEO_PATH_USB : WIIU_VIDEO_PATH_SD;
@@ -262,10 +262,10 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
             free(micSamples);
             if (ok) {
 		NotificationModule_AddInfoNotification(
-	    "\ue01e ScreenCapture: Video saved!");
+	    "\ue01e WiiURecorder: Video segment saved!");
             } else {
 		NotificationModule_AddErrorNotification(
-	    "\ue01e ScreenCapture: Save FAILED! Out of memory.");
+	    "\ue01e WiiURecorder: Segment save failed. Check storage space and connection.");
             }
 
             OSReport("[SC] saveThread: cleanup — freeing pending audio/frames, clearing buffers\n");
