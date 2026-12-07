@@ -55,14 +55,20 @@ The Wii U mic.rpl interface has a public WUT header, but sample timing and real-
 The project uses the devkitPro Wii U toolchain, WUT, WUPS, WUMS, NotificationModule, and the existing JPEG/TurboJPEG dependencies.
 
 ```sh
+git clone --depth 1 https://github.com/Maschell/StreamingPluginWiiU.git vendor/StreamingPluginWiiU
 make
 make clean
 make DEBUG=1
 ```
 
-Output: `WiiURecorder.wps`
+The repository also includes a Dockerfile for a reproducible Wii U toolchain environment:
 
-The GitHub Actions workflow builds inside a pinned Wii U toolchain container and uploads `WiiURecorder.wps` as an artifact.
+```sh
+docker build -t wiiurecorder-builder .
+docker run --rm -v "$PWD:/project" -w /project wiiurecorder-builder make
+```
+
+Output: `WiiURecorder.wps`. GitHub Actions builds the plugin in the pinned container and uploads the WPS artifact.
 
 Install the plugin at:
 
