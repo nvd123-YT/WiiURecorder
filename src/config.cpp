@@ -64,6 +64,10 @@ static void onRecordCombo(WUPSButtonCombo_ControllerTypes,
         gRingBuffer.allocSlots();
         gRingBufferTV.allocSlots();
         initAudioCapture();
+        if (gMicEnabled && !startMicrophoneCapture()) {
+            NotificationModule_AddErrorNotification(
+                "WiiURecorder: GamePad microphone unavailable; video/game audio will continue.");
+        }
         startEncodeThread();
         startSaveThread();
         gEnabled   = true;
@@ -77,6 +81,7 @@ static void onRecordCombo(WUPSButtonCombo_ControllerTypes,
         gEnabled   = false;
         gCapturing = false;
         stopSaveThread();
+        stopMicrophoneCapture();
         stopEncodeThread(true);
         destroyAudioCapture();
         gRingBuffer.freeSlots();
