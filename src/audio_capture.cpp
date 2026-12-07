@@ -14,10 +14,13 @@ struct AudioBuf {
     volatile size_t writePos = 0;
 };
 
-static AudioBuf sAudio[2];
+static AudioBuf sAudio[3];
+static uint32_t sMicSampleRate = 32000;
 
 static AudioBuf *bufFor(AudioSource src) {
-    return (src == AUDIO_SRC_TV) ? &sAudio[0] : &sAudio[1];
+    if (src == AUDIO_SRC_TV) return &sAudio[0];
+    if (src == AUDIO_SRC_MIC) return &sAudio[2];
+    return &sAudio[1];
 }
 
 void initAudioCapture() {
@@ -26,7 +29,7 @@ void initAudioCapture() {
     if (secs < 30) secs = 30;
     size_t bufSize  = (size_t) 48000 * 4 * secs;
 
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
         AudioBuf *ab = &sAudio[i];
         if (!ab->buf || ab->capacity < bufSize) {
             if (ab->buf) { MEMFreeToDefaultHeap(ab->buf); ab->buf = nullptr; }
@@ -77,7 +80,7 @@ void getAudioData(AudioSource src, const int16_t **data, size_t *numSamples, uin
     size_t bytes = ab->writePos;
     if (data)       *data       = ab->buf;
     if (numSamples) *numSamples = bytes / sizeof(int16_t);
-    if (sampleRate) *sampleRate = 48000;
+    if (sampleRate) *sampleRate = (src == AUDIO_SRC_MIC) ? sMicSampleRate : 48000;
     AUDIO_LOG("getAudioData(src=%d): %u bytes, %u samples\n",
               (int)src, (uint32_t)bytes, (uint32_t)(bytes / sizeof(int16_t)));
 }
@@ -95,8 +98,14 @@ void clearAudioBuffer() {
     }
 }
 
+void clearMicrophoneAudioBuffer() {
+    AudioBuf *ab = &sAudio[2];
+    ab->writePos = 0;
+    if (ab->buf) memset(ab->buf, 0, ab->capacity);
+}
+
 void destroyAudioCapture() {
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
         AudioBuf *ab = &sAudio[i];
         ab->capacity = 0;
         ab->writePos = 0;
