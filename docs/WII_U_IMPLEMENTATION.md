@@ -30,7 +30,7 @@ The queue must be bounded. If storage cannot keep up, expose dropped-frame/audio
 
 ## GamePad microphone: opt-in only
 
-The Wii U GamePad microphone is exposed through mic.rpl. The published interface describes these functions:
+The Wii U GamePad microphone is exposed through mic.rpl. WUT already ships the public header include/mic/mic.h and the mic import definition. However, another Wii U implementation explicitly loads mic.rpl with OSDynLoad rather than statically importing it, noting that static import caused a hang before main in its build. For this plugin, use a small dynamic-loading adapter unless testing proves static imports safe. The published interface describes these functions:
 
 - MICInit
 - MICOpen
@@ -42,7 +42,7 @@ The Wii U GamePad microphone is exposed through mic.rpl. The published interface
 
 The documented work-memory structure contains a sample count and a 0x40-aligned sample buffer; the documented minimum sample capacity is 0x2800. The status structure reports state, available data, and buffer position.
 
-**Do not guess the sample format, channel count, sample rate, buffer wrap semantics, or exact ABI layout.** Confirm those against reliable headers/reverse-engineered implementations and test on real hardware before consuming samples. If WUT does not provide a suitable public header/stub, isolate the import behind a small adapter and validate the dynamic export names/signatures before use.
+**Do not guess the sample format, channel count, or buffer-consumption semantics.** WUT's header confirms the ABI layout, 0x40 alignment requirement, and minimum 0x2800-sample buffer. A separate open-source Wii U implementation reads the rate through MICGetState(handle, 0, ...), using 32 kHz as a fallback, invalidates the sample-buffer cache before reading, and advances the ring with MICSetDataConsumed. Treat that as a research lead, not a substitute for verifying timing and audio quality on hardware. Keep mic.rpl behind a dynamic-loading adapter and validate all required exports.
 
 Implementation requirements:
 
@@ -55,7 +55,7 @@ Implementation requirements:
 - Stop and release the mic on recording stop, title exit, plugin deinitialization, or foreground loss as appropriate.
 - Persist the opt-in setting, but never silently turn it on due to a default/config migration.
 
-The microphone feature is not implemented yet. The API documentation is a starting point, not proof that the current plugin can safely capture microphone samples.
+The microphone feature is not implemented yet. The API and example implementations provide a concrete route for the next phase, but they do not prove that this plugin can safely capture microphone samples or keep them synchronized with the current replay-buffer clips. Microphone audio should be wired into the continuous recorder's timestamped packet pipeline, rather than bolted onto the existing unsynchronized save path.
 
 ## Resolution and quality
 
