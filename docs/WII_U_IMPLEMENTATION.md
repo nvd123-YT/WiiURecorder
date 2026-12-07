@@ -55,7 +55,7 @@ Implementation requirements:
 - Stop and release the mic on recording stop, title exit, plugin deinitialization, or foreground loss as appropriate.
 - Persist the opt-in setting, but never silently turn it on due to a default/config migration.
 
-The microphone feature is not implemented yet. The API and example implementations provide a concrete route for the next phase, but they do not prove that this plugin can safely capture microphone samples or keep them synchronized with the current replay-buffer clips. Microphone audio should be wired into the continuous recorder's timestamped packet pipeline, rather than bolted onto the existing unsynchronized save path.
+The microphone feature is not implemented yet. Useful references are the [WUT mic header](https://github.com/devkitPro/wut/blob/master/include/mic/mic.h), the [mic import definition](https://github.com/devkitPro/wut/blob/master/cafe/mic.def), and a [Wii U implementation that dynamically loads mic.rpl](https://github.com/J-Glitch2502/3dii-u/blob/1362db5b514e28fe85690aa7194f6e2a9980bd98/port/wiiu/mic_wiiu.cpp). These provide a concrete route for the next phase, but do not prove that this plugin can safely capture microphone samples or keep them synchronized with the current replay-buffer clips. Microphone audio should be wired into the continuous recorder's timestamped packet pipeline, rather than bolted onto the existing unsynchronized save path.
 
 ## Resolution and quality
 
