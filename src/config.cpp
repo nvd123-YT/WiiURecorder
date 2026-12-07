@@ -103,16 +103,23 @@ static void boolItemCallback(ConfigItemBoolean *item, bool newValue) {
         gSaveOnBufferEnd = newValue;
         WUPSStorageAPI::Store(item->identifier, gSaveOnBufferEnd);
     } else if (std::string_view(item->identifier) == MIC_CAPTURE_CONFIG_STRING) {
-        gMicEnabled = newValue;
-        WUPSStorageAPI::Store(item->identifier, gMicEnabled);
         if (gEnabled) {
-            if (gMicEnabled) {
-                if (!startMicrophoneCapture()) NotificationModule_AddErrorNotification(
-                    "WiiURecorder: GamePad microphone unavailable.");
+            const bool wasCapturing = gCapturing;
+            gCapturing = false;
+            OSMemoryBarrier();
+            waitForEncodeDrain();
+            if (newValue) {
+                if (!startMicrophoneCapture()) {
+                    NotificationModule_AddErrorNotification(
+                        "WiiURecorder: GamePad microphone unavailable.");
+                }
             } else {
                 stopMicrophoneCapture();
             }
+            gCapturing = wasCapturing && gEnabled;
         }
+        gMicEnabled = newValue;
+        WUPSStorageAPI::Store(item->identifier, gMicEnabled);
     } else if (std::string_view(item->identifier) == STOP_ON_AUTO_SAVE_CONFIG_STRING) {
         gStopOnAutoSave = newValue;
         WUPSStorageAPI::Store(item->identifier, gStopOnAutoSave);
