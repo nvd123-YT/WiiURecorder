@@ -547,10 +547,18 @@ static int32_t encodeThreadEntry([[maybe_unused]] int argc, const char **argv) {
                                                    &gPendingAudioTV, &gPendingAudioTVSamps, &gPendingAudioTVRate);
                     OSReport("[SC] Encode: audio snapshots DRC=%d TV=%d\n", drcSnapOk, tvSnapOk);
 
-                    if (drcSnapOk && tvSnapOk) {
-                        clearAudioBuffer();
-                        OSReport("[SC] Encode: cleared audio buffer\n");
+                    const bool selectedAudioReady =
+                        (gCaptureSource == CAPTURE_SOURCE_TV) ? tvSnapOk :
+                        (gCaptureSource == CAPTURE_SOURCE_BOTH) ? (drcSnapOk && tvSnapOk) :
+                        drcSnapOk;
+                    if (!selectedAudioReady) {
+                        NotificationModule_AddErrorNotification(
+                            "WiiURecorder: A game-audio snapshot failed; this segment may be silent.");
                     }
+                    // Always reset the live audio buffers after the snapshot attempt,
+                    // so a failed snapshot cannot leak old audio into the next segment.
+                    clearAudioBuffer();
+                    OSReport("[WiiURecorder] reset game-audio buffers after segment snapshot\n");
                     gUsePendingSave = true;
                     OSMemoryBarrier();
                     OSReport("[SC] Encode: calling requestSave()\n");
@@ -586,9 +594,13 @@ static int32_t encodeThreadEntry([[maybe_unused]] int argc, const char **argv) {
                         const bool deferredTV = snapshotDeferredAudio(
                             AUDIO_SRC_TV, &gDeferredAudioTV,
                             &gDeferredAudioTVSamps, &gDeferredAudioTVRate);
-                        if (!deferredDRC && !deferredTV) {
+                        const bool selectedDeferredReady =
+                            (gCaptureSource == CAPTURE_SOURCE_TV) ? deferredTV :
+                            (gCaptureSource == CAPTURE_SOURCE_BOTH) ? (deferredDRC && deferredTV) :
+                            deferredDRC;
+                        if (!selectedDeferredReady) {
                             NotificationModule_AddErrorNotification(
-                                "WiiURecorder: Could not queue the next segment's audio.");
+                                "WiiURecorder: The queued segment may be missing game audio.");
                         } else {
                             NotificationModule_AddInfoNotification(
                                 "WiiURecorder: Queued one segment behind the active save.");
