@@ -4,11 +4,13 @@
 #include "ring_buffer.h"
 #include "save_thread.h"
 #include "audio_capture.h"
+#include "mic_capture.h"
 #include "capture_utils.h"
 #include "utils/logger.h"
 #include "utils/StringTools.h"
 #include <notifications/notifications.h>
 #include <wups.h>
+#include <coreinit/cache.h>
 #include <wups/button_combo/api.h>
 #include <wups/config/WUPSConfigCategory.h>
 #include <wups/config/WUPSConfigItemBoolean.h>
@@ -63,6 +65,15 @@ static void onRecordCombo(WUPSButtonCombo_ControllerTypes,
         gRingBuffer.allocSlots();
         gRingBufferTV.allocSlots();
         initAudioCapture();
+        if (gMicEnabled) {
+            if (!startMicrophoneCapture()) {
+                NotificationModule_AddErrorNotification(
+                    "WiiURecorder: GamePad microphone unavailable; video/game audio will continue.");
+            } else {
+                NotificationModule_AddInfoNotification(
+                    "WiiURecorder: GamePad microphone recording is ON.");
+            }
+        }
         startEncodeThread();
         startSaveThread();
         gEnabled   = true;
@@ -76,6 +87,7 @@ static void onRecordCombo(WUPSButtonCombo_ControllerTypes,
         gEnabled   = false;
         gCapturing = false;
         stopSaveThread();
+        stopMicrophoneCapture();
         stopEncodeThread(true);
         destroyAudioCapture();
         gRingBuffer.freeSlots();
@@ -96,6 +108,29 @@ static void boolItemCallback(ConfigItemBoolean *item, bool newValue) {
     } else if (std::string_view(item->identifier) == SAVE_ON_BUFFER_END_CONFIG_STRING) {
         gSaveOnBufferEnd = newValue;
         WUPSStorageAPI::Store(item->identifier, gSaveOnBufferEnd);
+    } else if (std::string_view(item->identifier) == MIC_CAPTURE_CONFIG_STRING) {
+        if (gEnabled) {
+            const bool wasCapturing = gCapturing;
+            gCapturing = false;
+            OSMemoryBarrier();
+            waitForEncodeDrain();
+            if (newValue) {
+                if (!startMicrophoneCapture()) {
+                    NotificationModule_AddErrorNotification(
+                        "WiiURecorder: GamePad microphone unavailable.");
+                } else {
+                    NotificationModule_AddInfoNotification(
+                        "WiiURecorder: GamePad microphone recording is ON.");
+                }
+            } else {
+                stopMicrophoneCapture();
+                NotificationModule_AddInfoNotification(
+                    "WiiURecorder: GamePad microphone recording is OFF.");
+            }
+            gCapturing = wasCapturing && gEnabled;
+        }
+        gMicEnabled = newValue;
+        WUPSStorageAPI::Store(item->identifier, gMicEnabled);
     } else if (std::string_view(item->identifier) == STOP_ON_AUTO_SAVE_CONFIG_STRING) {
         gStopOnAutoSave = newValue;
         WUPSStorageAPI::Store(item->identifier, gStopOnAutoSave);
@@ -122,6 +157,9 @@ static void multipleValueCallback(ConfigItemMultipleValues *item, uint32_t newVa
         gCaptureResolution = (int32_t) newValue;
         WUPSStorageAPI::Store(item->identifier, gCaptureResolution);
         ApplyCaptureSettings();
+    } else if (id == STORAGE_TARGET_CONFIG_STRING) {
+        gStorageTarget = (int32_t)newValue;
+        WUPSStorageAPI::Store(item->identifier, gStorageTarget);
     } else if (id == CAPTURE_SOURCE_CONFIG_STRING) {
         gCaptureSource = (int32_t) newValue;
         WUPSStorageAPI::Store(item->identifier, gCaptureSource);
@@ -207,7 +245,19 @@ static WUPSConfigAPICallbackStatus ConfigMenuOpenedCallback(WUPSConfigCategoryHa
             qualValues,
             &multipleValueCallback));
 
-            // Capture source
+            // Recording destination
+        constexpr WUPSConfigItemMultipleValues::ValuePair storageValues[] = {
+            {STORAGE_TARGET_SD, "SD card"},
+            {STORAGE_TARGET_USB, "USB storage"},
+        };
+        root.add(WUPSConfigItemMultipleValues::CreateFromValue(
+            STORAGE_TARGET_CONFIG_STRING,
+            "Recording destination",
+            STORAGE_TARGET_CONFIG_DEFAULT, gStorageTarget,
+            storageValues,
+            &multipleValueCallback));
+
+        // Capture source
         constexpr WUPSConfigItemMultipleValues::ValuePair sourceValues[] = {
             {CAPTURE_SOURCE_DRC,  "Gamepad only"},
             {CAPTURE_SOURCE_TV,   "TV only"},
@@ -223,8 +273,15 @@ static WUPSConfigAPICallbackStatus ConfigMenuOpenedCallback(WUPSConfigCategoryHa
         // Save on buffer end toggle
         root.add(WUPSConfigItemBoolean::Create(
             SAVE_ON_BUFFER_END_CONFIG_STRING,
-            "Save on buffer end",
+            "Continuous recording (auto-save AVI segments)",
             SAVE_ON_BUFFER_END_DEFAULT, gSaveOnBufferEnd,
+            &boolItemCallback));
+
+        // GamePad microphone is an explicit opt-in and is off by default.
+        root.add(WUPSConfigItemBoolean::Create(
+            MIC_CAPTURE_CONFIG_STRING,
+            "Record GamePad microphone (OFF by default)",
+            MIC_CAPTURE_DEFAULT, gMicEnabled,
             &boolItemCallback));
 
         // Stop recording after auto-save toggle
@@ -279,6 +336,8 @@ void InitNotificationModule() {
                                                 (uint32_t) RECORD_COMBO_CONFIG_DEFAULT);
     if (gRecordButtonCombo == 0) gRecordButtonCombo = (uint32_t) RECORD_COMBO_CONFIG_DEFAULT;
 
+    WUPSStorageAPI::GetOrStoreDefault(STORAGE_TARGET_CONFIG_STRING,
+                                      gStorageTarget, STORAGE_TARGET_CONFIG_DEFAULT);
     WUPSStorageAPI::GetOrStoreDefault(RESOLUTION_CONFIG_STRING,
                                       gCaptureResolution, RESOLUTION_CONFIG_DEFAULT);
     WUPSStorageAPI::GetOrStoreDefault(SECONDS_CONFIG_STRING,
@@ -287,16 +346,21 @@ void InitNotificationModule() {
                                       gCaptureSource, CAPTURE_SOURCE_CONFIG_DEFAULT);
     WUPSStorageAPI::GetOrStoreDefault(SAVE_ON_BUFFER_END_CONFIG_STRING,
                                       gSaveOnBufferEnd, SAVE_ON_BUFFER_END_DEFAULT);
+    WUPSStorageAPI::GetOrStoreDefault(MIC_CAPTURE_CONFIG_STRING,
+                                      gMicEnabled, MIC_CAPTURE_DEFAULT);
     WUPSStorageAPI::GetOrStoreDefault(STOP_ON_AUTO_SAVE_CONFIG_STRING,
                                       gStopOnAutoSave, STOP_ON_AUTO_SAVE_DEFAULT);
     WUPSStorageAPI::GetOrStoreDefault(JPEG_QUALITY_CONFIG_STRING,
                                       gJpegQuality, JPEG_QUALITY_CONFIG_DEFAULT);
     WUPSStorageAPI::SaveStorage();
 
-    if (gCaptureResolution < 0 || gCaptureResolution > 2) gCaptureResolution = RESOLUTION_CONFIG_DEFAULT;
+    if (gCaptureResolution < RESOLUTION_480x270 || gCaptureResolution > RESOLUTION_428x240)
+        gCaptureResolution = RESOLUTION_CONFIG_DEFAULT;
     if (gRingBufferSeconds < 15 || gRingBufferSeconds > RING_BUFFER_SECONDS_MAX)
         gRingBufferSeconds = SECONDS_CONFIG_DEFAULT;
     if (gCaptureSource < 0 || gCaptureSource > 2) gCaptureSource = CAPTURE_SOURCE_CONFIG_DEFAULT;
+    if (gStorageTarget < STORAGE_TARGET_SD || gStorageTarget > STORAGE_TARGET_USB)
+        gStorageTarget = STORAGE_TARGET_CONFIG_DEFAULT;
 
     ApplyCaptureSettings();
 

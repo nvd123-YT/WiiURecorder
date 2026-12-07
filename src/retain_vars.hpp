@@ -17,7 +17,9 @@ extern volatile bool gCapturing;
 extern bool gIsInGame;
 
 extern bool gEnabled;
+extern bool gMicEnabled;
 
+extern int32_t gStorageTarget;
 extern int32_t gCaptureResolution;
 extern int32_t gRingBufferSeconds;
 extern int32_t gJpegQuality;
@@ -38,6 +40,13 @@ extern uint32_t gPendingAudioDRCRate;
 extern int16_t *gPendingAudioTV;
 extern size_t   gPendingAudioTVSamps;
 extern uint32_t gPendingAudioTVRate;
+
+extern int16_t *gDeferredAudioDRC;
+extern size_t gDeferredAudioDRCSamps;
+extern uint32_t gDeferredAudioDRCRate;
+extern int16_t *gDeferredAudioTV;
+extern size_t gDeferredAudioTVSamps;
+extern uint32_t gDeferredAudioTVRate;
 
 extern GX2SurfaceFormat gDRCSurfaceFormat;
 

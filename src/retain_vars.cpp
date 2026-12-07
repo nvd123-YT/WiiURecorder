@@ -8,6 +8,9 @@ volatile bool gCapturing __attribute__((section(".data"))) = false;
 bool gIsInGame __attribute__((section(".data"))) = false;
 
 bool gEnabled __attribute__((section(".data"))) = false;
+bool gMicEnabled __attribute__((section(".data"))) = false;
+
+int32_t  gStorageTarget __attribute__((section(".data"))) = STORAGE_TARGET_SD;
 
 int32_t  gCaptureResolution   __attribute__((section(".data"))) = RESOLUTION_480x270;
 int32_t  gRingBufferSeconds   __attribute__((section(".data"))) = 30;
@@ -34,6 +37,13 @@ uint32_t gPendingAudioDRCRate __attribute__((section(".data"))) = 0;
 int16_t *gPendingAudioTV __attribute__((section(".data"))) = nullptr;
 size_t   gPendingAudioTVSamps __attribute__((section(".data"))) = 0;
 uint32_t gPendingAudioTVRate __attribute__((section(".data"))) = 0;
+
+int16_t *gDeferredAudioDRC __attribute__((section(".data"))) = nullptr;
+size_t gDeferredAudioDRCSamps __attribute__((section(".data"))) = 0;
+uint32_t gDeferredAudioDRCRate __attribute__((section(".data"))) = 0;
+int16_t *gDeferredAudioTV __attribute__((section(".data"))) = nullptr;
+size_t gDeferredAudioTVSamps __attribute__((section(".data"))) = 0;
+uint32_t gDeferredAudioTVRate __attribute__((section(".data"))) = 0;
 
 uint32_t gButtonCombo __attribute__((section(".data"))) = (uint32_t) SAVE_BUTTON_COMBO_DEFAULT;
 

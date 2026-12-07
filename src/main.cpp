@@ -1,6 +1,7 @@
 #include "common.h"
 #include "capture_utils.h"
 #include "audio_capture.h"
+#include "mic_capture.h"
 #include "config.h"
 #include "retain_vars.hpp"
 #include "ring_buffer.h"
@@ -95,9 +96,11 @@ ON_APPLICATION_START() {
 }
 
 ON_APPLICATION_REQUESTS_EXIT() {
-    destroyAudioCapture();
-    stopEncodeThread();
+    gCapturing = false;
+    stopMicrophoneCapture();
+    stopEncodeThread(true);
     stopSaveThread();
+    destroyAudioCapture();
     deinitLogging();
 	OSReport("ScreenCapture: application exited\n");
 }

@@ -3,6 +3,7 @@
 #include "ring_buffer.h"
 #include "retain_vars.hpp"
 #include "audio_capture.h"
+#include "mic_capture.h"
 #include "save_thread.h"
 #include "utils/logger.h"
 #include <gx2/event.h>
@@ -495,8 +496,12 @@ static int32_t encodeThreadEntry([[maybe_unused]] int argc, const char **argv) {
         if (copy) {
             memcpy(copy, jpegBuf, jpegSize);
             RingBuffer &buf = cs->isTV ? gRingBufferTV : gRingBuffer;
+            // Poll mic.rpl on the encode worker, never from the GX2 hook.
+            // It is inert unless the user explicitly enabled microphone capture.
+            if (gMicEnabled) captureMicrophoneFrame();
             bool cycled = buf.push(copy, (size_t) jpegSize, cs->timestamp,
-                                   cs->audioWritePos, w, h);
+                                   cs->audioWritePos, w, h,
+                                   getAudioWritePos(AUDIO_SRC_MIC));
 
             uint32_t cnt = buf.count();
             OSReport("[SC] Encode: pushed to %s, cycled=%d, cnt=%u/%u\n",
@@ -520,7 +525,7 @@ static int32_t encodeThreadEntry([[maybe_unused]] int argc, const char **argv) {
                         uint32_t rate = 0;
                         getAudioData(src, &buf, &samps, &rate);
                         size_t bytes = samps * sizeof(int16_t);
-                        *outSamples = (int16_t *) malloc(bytes);
+                        *outSamples = (bytes > 0 && buf) ? (int16_t *)malloc(bytes) : nullptr;
                         if (*outSamples) {
                             memcpy(*outSamples, buf, bytes);
                             *outNum = samps;
@@ -536,30 +541,84 @@ static int32_t encodeThreadEntry([[maybe_unused]] int argc, const char **argv) {
                     };
                     free(gPendingAudioDRC);
                     free(gPendingAudioTV);
-                    bool drcSnapOk = snapshotAudio(AUDIO_SRC_DRC,
-                                                   &gPendingAudioDRC, &gPendingAudioDRCSamps, &gPendingAudioDRCRate);
-                    bool tvSnapOk  = snapshotAudio(AUDIO_SRC_TV,
-                                                   &gPendingAudioTV, &gPendingAudioTVSamps, &gPendingAudioTVRate);
+                    gPendingAudioDRC = nullptr;
+                    gPendingAudioTV = nullptr;
+                    gPendingAudioDRCSamps = gPendingAudioTVSamps = 0;
+                    gPendingAudioDRCRate = gPendingAudioTVRate = 0;
+                    const bool drcSnapOk = (gCaptureSource == CAPTURE_SOURCE_TV) ||
+                        snapshotAudio(AUDIO_SRC_DRC, &gPendingAudioDRC,
+                                      &gPendingAudioDRCSamps, &gPendingAudioDRCRate);
+                    const bool tvSnapOk = (gCaptureSource == CAPTURE_SOURCE_DRC) ||
+                        snapshotAudio(AUDIO_SRC_TV, &gPendingAudioTV,
+                                      &gPendingAudioTVSamps, &gPendingAudioTVRate);
                     OSReport("[SC] Encode: audio snapshots DRC=%d TV=%d\n", drcSnapOk, tvSnapOk);
 
-                    if (drcSnapOk && tvSnapOk) {
-                        clearAudioBuffer();
-                        OSReport("[SC] Encode: cleared audio buffer\n");
+                    const bool selectedAudioReady =
+                        (gCaptureSource == CAPTURE_SOURCE_TV) ? tvSnapOk :
+                        (gCaptureSource == CAPTURE_SOURCE_BOTH) ? (drcSnapOk && tvSnapOk) :
+                        drcSnapOk;
+                    if (!selectedAudioReady) {
+                        NotificationModule_AddErrorNotification(
+                            "WiiURecorder: A game-audio snapshot failed; this segment may be silent.");
                     }
+                    // Always reset the live audio buffers after the snapshot attempt,
+                    // so a failed snapshot cannot leak old audio into the next segment.
+                    clearAudioBuffer();
+                    OSReport("[WiiURecorder] reset game-audio buffers after segment snapshot\n");
                     gUsePendingSave = true;
                     OSMemoryBarrier();
                     OSReport("[SC] Encode: calling requestSave()\n");
                     requestSave();
                     OSReport("[SC] Encode: requestSave() returned, gSaveReq=%d\n", gSaveRequested);
                 } else {
-                    OSReport("[SC] Encode: CYCLE — skip save (saveOnEnd=%d gSaveReq=%d)\n",
-                             gSaveOnBufferEnd, gSaveRequested);
-                    if (gSaveOnBufferEnd && gSaveRequested) {
-                        NotificationModule_AddInfoNotification(
-                            "\ue01e ScreenCapture: Buffer full while saving! Some frames were lost. Try reducing buffer duration.");
+                    OSReport("[WiiURecorder] segment boundary reached while save thread is busy\\n");
+                    if (gSaveOnBufferEnd && gSaveRequested &&
+                        !gDeferredAudioDRC && !gDeferredAudioTV) {
+                        auto snapshotDeferredAudio = [](AudioSource src,
+                                                        int16_t **outSamples,
+                                                        size_t *outNum,
+                                                        uint32_t *outRate) {
+                            const int16_t *buf = nullptr;
+                            size_t samps = 0;
+                            uint32_t rate = 48000;
+                            getAudioData(src, &buf, &samps, &rate);
+                            const size_t bytes = samps * sizeof(int16_t);
+                            *outSamples = (bytes > 0 && buf) ? (int16_t *)malloc(bytes) : nullptr;
+                            if (*outSamples) {
+                                memcpy(*outSamples, buf, bytes);
+                                *outNum = samps;
+                                *outRate = rate;
+                                return true;
+                            }
+                            *outNum = 0;
+                            *outRate = rate;
+                            return false;
+                        };
+                        const bool deferredDRC = (gCaptureSource == CAPTURE_SOURCE_TV) ||
+                            snapshotDeferredAudio(AUDIO_SRC_DRC, &gDeferredAudioDRC,
+                                                  &gDeferredAudioDRCSamps, &gDeferredAudioDRCRate);
+                        const bool deferredTV = (gCaptureSource == CAPTURE_SOURCE_DRC) ||
+                            snapshotDeferredAudio(AUDIO_SRC_TV, &gDeferredAudioTV,
+                                                  &gDeferredAudioTVSamps, &gDeferredAudioTVRate);
+                        const bool selectedDeferredReady =
+                            (gCaptureSource == CAPTURE_SOURCE_TV) ? deferredTV :
+                            (gCaptureSource == CAPTURE_SOURCE_BOTH) ? (deferredDRC && deferredTV) :
+                            deferredDRC;
+                        if (!selectedDeferredReady) {
+                            NotificationModule_AddErrorNotification(
+                                "WiiURecorder: The queued segment may be missing game audio.");
+                        } else {
+                            NotificationModule_AddInfoNotification(
+                                "WiiURecorder: Queued one segment behind the active save.");
+                        }
+                    } else if (gSaveOnBufferEnd && gSaveRequested) {
+                        NotificationModule_AddErrorNotification(
+                            "WiiURecorder: Storage is falling behind; another segment may be lost.");
                     }
+                    // The current segment's audio has already been snapshotted.
+                    // Reset for the next live segment; a queued snapshot remains separate.
                     clearAudioBuffer();
-                    OSReport("[SC] Encode: cleared audio buffer after skip\n");
+                    OSReport("[WiiURecorder] reset live audio buffers at segment boundary\\n");
                 }
             }
         }

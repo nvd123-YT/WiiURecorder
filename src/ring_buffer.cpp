@@ -24,7 +24,7 @@ RingBuffer::~RingBuffer() {
     }
 }
 
-bool RingBuffer::push(uint8_t *jpegData, size_t jpegSize, uint64_t timestamp, uint64_t audioWritePos, uint32_t width, uint32_t height) {
+bool RingBuffer::push(uint8_t *jpegData, size_t jpegSize, uint64_t timestamp, uint64_t audioWritePos, uint32_t width, uint32_t height, uint64_t micWritePos) {
     if (!mSlots) return false;
 
     OSLockMutex(&mMutex);
@@ -100,6 +100,7 @@ bool RingBuffer::push(uint8_t *jpegData, size_t jpegSize, uint64_t timestamp, ui
     mSlots[writeIdx].size          = jpegSize;
     mSlots[writeIdx].timestamp     = timestamp;
     mSlots[writeIdx].audioWritePos = audioWritePos;
+    mSlots[writeIdx].micWritePos = micWritePos;
     mSlots[writeIdx].width         = width;
     mSlots[writeIdx].height        = height;
 
@@ -169,6 +170,13 @@ void RingBuffer::freeSlots() {
     mHead  = 0;
     mCount = 0;
     OSUnlockMutex(&mMutex);
+}
+
+bool RingBuffer::hasPendingSave() {
+    OSLockMutex(&mMutex);
+    const bool pending = mPendingSave.frames != nullptr;
+    OSUnlockMutex(&mMutex);
+    return pending;
 }
 
 bool RingBuffer::takePendingSave(PendingSave &out) {

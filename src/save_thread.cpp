@@ -5,6 +5,8 @@
 #include "avi_writer.h"
 #include "capture_utils.h"
 #include "audio_capture.h"
+#include "mic_capture.h"
+#include "wav_writer.h"
 #include "fs/FSUtils.h"
 #include "utils/logger.h"
 #include "utils/StringTools.h"
@@ -40,15 +42,18 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
         }
 
         if (cmd == CMD_SAVE) {
-            OSReport("[SC] saveThread: CMD_SAVE received (gUsePendingSave=%d)\n", gUsePendingSave);
+            const bool writingPendingSegment = gUsePendingSave;
+            OSReport("[SC] saveThread: CMD_SAVE received (pendingSegment=%d)\n", writingPendingSegment);
 
-            gCapturing = false;
-            OSMemoryBarrier();
-            OSReport("[SC] saveThread: gCapturing=0\n");
-
-            stopAudioCapture();
-            waitForEncodeDrain();
-            OSReport("[SC] saveThread: encode drained\n");
+            // Auto-save segments already own detached frame/audio snapshots. Keep
+            // capture running while the storage thread writes those snapshots.
+            if (!writingPendingSegment) {
+                gCapturing = false;
+                OSMemoryBarrier();
+                stopAudioCapture();
+                waitForEncodeDrain();
+                OSReport("[SC] saveThread: encode drained for manual save\n");
+            }
 
             const int16_t *drcBuf   = nullptr;
             size_t         drcSamps = 0;
@@ -71,7 +76,7 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
                 size_t skipSamp  = skipBytes / sizeof(int16_t);
                 if (skipSamp >= rawSamps) skipSamp = 0;
 
-                *outBuf   = rawBuf   + skipSamp;
+                *outBuf   = rawBuf ? (rawBuf + skipSamp) : nullptr;
                 *outSamps = rawSamps - skipSamp;
                 *outRate  = rate;
                 OSReport("[SC] saveThread: prepareAudio src=%d rawSamps=%u skip=%u outSamps=%u ringCount=%u\n",
@@ -95,54 +100,15 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
                 OSReport("[SC] saveThread: pending audio DRC=%p(%u) TV=%p(%u)\n",
                          (void*)drcBuf, (uint32_t)drcSamps, (void*)tvBuf, (uint32_t)tvSamps);
 
-                // Restore extracted pending frames back into ring buffers
-                // so writeAVI can read them as usual
-                auto restoreFrames = [](RingBuffer &rb, PendingSave &ps, const char *name) {
-                    if (!ps.frames) {
-                        OSReport("[SC] saveThread: no pending frames for %s\n", name);
-                        return;
-                    }
-                    OSReport("[SC] saveThread: restoring %u frames into %s\n", ps.count, name);
-                    uint32_t before = rb.count();
-                    for (uint32_t i = 0; i < ps.count; i++) {
-                        rb.push(ps.frames[i].data, ps.frames[i].size,
-                                ps.frames[i].timestamp, ps.frames[i].audioWritePos,
-                                ps.frames[i].width, ps.frames[i].height);
-                        ps.frames[i].data = nullptr;
-                    }
-                    free(ps.frames);
-                    ps.frames = nullptr;
-                    ps.count  = 0;
-                    OSReport("[SC] saveThread: restore %s done, before=%u after=%u\n", name, before, rb.count());
-                };
-
+                // Keep the extracted segment detached. The live ring buffers
+                // contain the next segment and must not be cleared or overwritten
+                // while this AVI is being written.
                 gRingBuffer.takePendingSave(drcPS);
                 gRingBufferTV.takePendingSave(tvPS);
-                OSReport("[SC] saveThread: takePending DRC=%u TV=%u\n", drcPS.count, tvPS.count);
-
-                OSReport("[SC] saveThread: clearing live buffers before restore\n");
-                gRingBuffer.clear();
-                gRingBufferTV.clear();
-
-                OSReport("[SC] saveThread: ensuring slots allocated before restore\n");
-                drcSlotsOk = gRingBuffer.allocSlots();
-                tvSlotsOk = gRingBufferTV.allocSlots();
-                OSReport("[SC] saveThread: allocSlots DRC=%d TV=%d\n", drcSlotsOk, tvSlotsOk);
-
-                OSReport("[SC] saveThread: restoring pending frames (DRC slots=%d TV slots=%d)\n",
-                         drcSlotsOk, tvSlotsOk);
-                if (drcSlotsOk) {
-                    restoreFrames(gRingBuffer, drcPS, "DRC");
-                } else {
-                    OSReport("[SC] saveThread: DRC slots OOM, will write %u frames directly\n", drcPS.count);
-                }
-                if (tvSlotsOk) {
-                    restoreFrames(gRingBufferTV, tvPS, "TV");
-                } else {
-                    OSReport("[SC] saveThread: TV slots OOM, will write %u frames directly\n", tvPS.count);
-                }
-                OSReport("[SC] saveThread: after restore DRC=%u TV=%u\n",
-                         gRingBuffer.count(), gRingBufferTV.count());
+                drcSlotsOk = false;
+                tvSlotsOk = false;
+                OSReport("[WiiURecorder] detached segment frames DRC=%u TV=%u; live capture continues\\n",
+                         drcPS.count, tvPS.count);
 
                 // If snapshot failed (NULL), fall back to reading from live buffer
                 // (only if ring buffer has slots, otherwise get(0)
@@ -173,14 +139,47 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
                              &tvBuf,  &tvSamps,  &tvRate);
             }
 
+            int16_t *micSamples = nullptr;
+            size_t micSampleCount = 0;
+            uint32_t micRate = 32000;
+            if (gMicEnabled) {
+                const CapturedFrame *firstFrame = nullptr;
+                const CapturedFrame *lastFrame = nullptr;
+                if (writingPendingSegment) {
+                    PendingSave &sourceFrames =
+                        (gCaptureSource == CAPTURE_SOURCE_TV) ? tvPS : drcPS;
+                    if (sourceFrames.frames && sourceFrames.count > 0) {
+                        firstFrame = &sourceFrames.frames[0];
+                        lastFrame = &sourceFrames.frames[sourceFrames.count - 1];
+                    }
+                } else {
+                    RingBuffer &sourceBuffer =
+                        (gCaptureSource == CAPTURE_SOURCE_TV) ? gRingBufferTV : gRingBuffer;
+                    if (sourceBuffer.count() > 0) {
+                        firstFrame = sourceBuffer.get(0);
+                        lastFrame = sourceBuffer.get(sourceBuffer.count() - 1);
+                    }
+                }
+                if (firstFrame && lastFrame &&
+                    lastFrame->micWritePos > firstFrame->micWritePos) {
+                    if (!copyMicrophoneRange((size_t)firstFrame->micWritePos,
+                                             (size_t)lastFrame->micWritePos,
+                                             &micSamples, &micSampleCount, &micRate)) {
+                        OSReport("[WiiURecorder] microphone samples unavailable for this segment\\n");
+                    }
+                }
+            }
+
             OSReport("[SC] saveThread: frames to write — DRC=%u TV=%u audio DRC=%u TV=%u\n",
                      gRingBuffer.count(), gRingBufferTV.count(),
                      (uint32_t)drcSamps, (uint32_t)tvSamps);
 
 		NotificationModule_AddInfoNotification(
-	    "\ue01e ScreenCapture: Saving video to SD card...");
+	    "\ue01e WiiURecorder: Saving video segment...");
 
-            FSUtils::CreateSubfolder(WIIU_VIDEO_PATH);
+            const char *storageRoot = (gStorageTarget == STORAGE_TARGET_USB)
+                ? WIIU_VIDEO_PATH_USB : WIIU_VIDEO_PATH_SD;
+            FSUtils::CreateSubfolder(storageRoot);
             OSCalendarTime t;
             OSTicksToCalendarTime(OSGetTime(), &t);
             std::string dateStr = string_format(
@@ -188,7 +187,7 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
                 t.tm_year, t.tm_mon + 1, t.tm_mday);
             std::string titleDir = string_format(
                 "%s%016llX (%s)",
-                WIIU_VIDEO_PATH, gTitleID, gShortNameEn.c_str());
+                storageRoot, gTitleID, gShortNameEn.c_str());
             std::string dateDir = string_format(
                 "%s/%s",
                 titleDir.c_str(), dateStr.c_str());
@@ -253,12 +252,20 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
             }
 
             OSReport("[SC] saveThread: writeAVI returned %d\n", ok);
+
+            if (gMicEnabled && micSamples && micSampleCount > 0) {
+                if (!writeMonoWav(base + "_MIC.wav", micSamples, micSampleCount, micRate)) {
+                    NotificationModule_AddErrorNotification(
+                        "WiiURecorder: Microphone WAV could not be saved.");
+                }
+            }
+            free(micSamples);
             if (ok) {
 		NotificationModule_AddInfoNotification(
-	    "\ue01e ScreenCapture: Video saved!");
+	    "\ue01e WiiURecorder: Video segment saved!");
             } else {
 		NotificationModule_AddErrorNotification(
-	    "\ue01e ScreenCapture: Save FAILED! Out of memory.");
+	    "\ue01e WiiURecorder: Segment save failed. Check storage space and connection.");
             }
 
             OSReport("[SC] saveThread: cleanup — freeing pending audio/frames, clearing buffers\n");
@@ -285,26 +292,70 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
                 tvPS.frames = nullptr; tvPS.count = 0;
             }
 
-            gRingBuffer.clear();
-            gRingBufferTV.clear();
-            OSReport("[SC] saveThread: after clear DRC=%u TV=%u\n",
+            if (!writingPendingSegment) {
+                gRingBuffer.clear();
+                gRingBufferTV.clear();
+                clearAudioBuffer();
+            }
+            OSReport("[WiiURecorder] live buffers after save DRC=%u TV=%u\n",
                      gRingBuffer.count(), gRingBufferTV.count());
-            clearAudioBuffer();
             gSaveRequested = false;
             OSReport("[SC] saveThread: gSaveRequested=0\n");
 
+            const bool queuedFrames =
+                (gCaptureSource == CAPTURE_SOURCE_TV)
+                    ? gRingBufferTV.hasPendingSave()
+                    : (gCaptureSource == CAPTURE_SOURCE_BOTH)
+                        ? (gRingBuffer.hasPendingSave() || gRingBufferTV.hasPendingSave())
+                        : gRingBuffer.hasPendingSave();
+
             if (gStopOnAutoSave) {
-                OSReport("[ScreenCapture] saveThread: auto-stop after save\n");
+                free(gDeferredAudioDRC);
+                free(gDeferredAudioTV);
+                gDeferredAudioDRC = nullptr;
+                gDeferredAudioTV = nullptr;
+                gDeferredAudioDRCSamps = gDeferredAudioTVSamps = 0;
+                gDeferredAudioDRCRate = gDeferredAudioTVRate = 0;
+            } else if (writingPendingSegment && queuedFrames) {
+                // Promote the queued segment's audio snapshot. The next CMD_SAVE
+                // takes its detached frames from the ring buffers.
+                gPendingAudioDRC = gDeferredAudioDRC;
+                gPendingAudioDRCSamps = gDeferredAudioDRCSamps;
+                gPendingAudioDRCRate = gDeferredAudioDRCRate;
+                gPendingAudioTV = gDeferredAudioTV;
+                gPendingAudioTVSamps = gDeferredAudioTVSamps;
+                gPendingAudioTVRate = gDeferredAudioTVRate;
+                gDeferredAudioDRC = nullptr;
+                gDeferredAudioTV = nullptr;
+                gDeferredAudioDRCSamps = gDeferredAudioTVSamps = 0;
+                gDeferredAudioDRCRate = gDeferredAudioTVRate = 0;
+                gUsePendingSave = true;
+                OSMemoryBarrier();
+                OSReport("[WiiURecorder] promoting queued segment to save thread\\n");
+                requestSave();
+            } else if (!queuedFrames) {
+                free(gDeferredAudioDRC);
+                free(gDeferredAudioTV);
+                gDeferredAudioDRC = nullptr;
+                gDeferredAudioTV = nullptr;
+                gDeferredAudioDRCSamps = gDeferredAudioTVSamps = 0;
+                gDeferredAudioDRCRate = gDeferredAudioTVRate = 0;
+            }
+
+            if (gStopOnAutoSave) {
+                OSReport("[WiiURecorder] auto-stop after segment save\\n");
                 gEnabled = false;
+                gCapturing = false;
+                stopMicrophoneCapture();
                 stopEncodeThread(false);
                 destroyAudioCapture();
                 gRingBuffer.freeSlots();
                 gRingBufferTV.freeSlots();
                 NotificationModule_AddInfoNotification(
-                    "\ue01e ScreenCapture: Recording stopped.");
-            } else {
+                    "\ue01e WiiURecorder: Recording stopped.");
+            } else if (!writingPendingSegment) {
                 initAudioCapture();
-                gCapturing     = true;
+                gCapturing = true;
                 OSMemoryBarrier();
             }
         }
@@ -359,6 +410,13 @@ void stopSaveThread() {
 
     OSSetThreadPriority(sSaveThread, 0);
     OSJoinThread(sSaveThread, nullptr);
+
+    free(gDeferredAudioDRC);
+    free(gDeferredAudioTV);
+    gDeferredAudioDRC = nullptr;
+    gDeferredAudioTV = nullptr;
+    gDeferredAudioDRCSamps = gDeferredAudioTVSamps = 0;
+    gDeferredAudioDRCRate = gDeferredAudioTVRate = 0;
 
     free(sSaveThread); sSaveThread = nullptr;
     free(sSaveStack);  sSaveStack  = nullptr;

@@ -32,7 +32,11 @@ endif
 
 LIBS := -lwups -lwut -lturbojpeg -ljpeg -lnotifications -lmappedmemory
 LIBDIRS := $(PORTLIBS) $(WUPS_ROOT) $(WUT_ROOT) $(WUMS_ROOT)
+ifneq ($(wildcard $(TOPDIR)/vendor/StreamingPluginWiiU/libs),)
+LIBDIRS += $(TOPDIR)/vendor/StreamingPluginWiiU/libs
+else
 LIBDIRS += $(TOPDIR)/../StreamingPluginWiiU-master/libs
+endif
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 export OUTPUT  := $(CURDIR)/$(TARGET)

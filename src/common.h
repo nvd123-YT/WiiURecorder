@@ -4,7 +4,10 @@
 #include <stdint.h>
 #include <wups/button_combo/defines.h>
 
-#define WIIU_VIDEO_PATH "fs:/vol/external01/wiiu/screencaptures/"
+#define WIIU_VIDEO_PATH_SD  "fs:/vol/external01/wiiu/recordings/"
+#define WIIU_VIDEO_PATH_USB "fs:/vol/storage_usb01/wiiu/recordings/"
+#define STORAGE_TARGET_SD   0
+#define STORAGE_TARGET_USB  1
 
 #define RING_BUFFER_SECONDS_MAX  45
 #define RING_BUFFER_FRAMES_MAX   (30 * RING_BUFFER_SECONDS_MAX)
