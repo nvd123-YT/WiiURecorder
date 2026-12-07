@@ -41,15 +41,18 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
         }
 
         if (cmd == CMD_SAVE) {
-            OSReport("[SC] saveThread: CMD_SAVE received (gUsePendingSave=%d)\n", gUsePendingSave);
+            const bool writingPendingSegment = gUsePendingSave;
+            OSReport("[SC] saveThread: CMD_SAVE received (pendingSegment=%d)\n", writingPendingSegment);
 
-            gCapturing = false;
-            OSMemoryBarrier();
-            OSReport("[SC] saveThread: gCapturing=0\n");
-
-            stopAudioCapture();
-            waitForEncodeDrain();
-            OSReport("[SC] saveThread: encode drained\n");
+            // Auto-save segments already own detached frame/audio snapshots. Keep
+            // capture running while the storage thread writes those snapshots.
+            if (!writingPendingSegment) {
+                gCapturing = false;
+                OSMemoryBarrier();
+                stopAudioCapture();
+                waitForEncodeDrain();
+                OSReport("[SC] saveThread: encode drained for manual save\n");
+            }
 
             const int16_t *drcBuf   = nullptr;
             size_t         drcSamps = 0;
@@ -96,55 +99,15 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
                 OSReport("[SC] saveThread: pending audio DRC=%p(%u) TV=%p(%u)\n",
                          (void*)drcBuf, (uint32_t)drcSamps, (void*)tvBuf, (uint32_t)tvSamps);
 
-                // Restore extracted pending frames back into ring buffers
-                // so writeAVI can read them as usual
-                auto restoreFrames = [](RingBuffer &rb, PendingSave &ps, const char *name) {
-                    if (!ps.frames) {
-                        OSReport("[SC] saveThread: no pending frames for %s\n", name);
-                        return;
-                    }
-                    OSReport("[SC] saveThread: restoring %u frames into %s\n", ps.count, name);
-                    uint32_t before = rb.count();
-                    for (uint32_t i = 0; i < ps.count; i++) {
-                        rb.push(ps.frames[i].data, ps.frames[i].size,
-                                ps.frames[i].timestamp, ps.frames[i].audioWritePos,
-                                ps.frames[i].width, ps.frames[i].height,
-                                ps.frames[i].micWritePos);
-                        ps.frames[i].data = nullptr;
-                    }
-                    free(ps.frames);
-                    ps.frames = nullptr;
-                    ps.count  = 0;
-                    OSReport("[SC] saveThread: restore %s done, before=%u after=%u\n", name, before, rb.count());
-                };
-
+                // Keep the extracted segment detached. The live ring buffers
+                // contain the next segment and must not be cleared or overwritten
+                // while this AVI is being written.
                 gRingBuffer.takePendingSave(drcPS);
                 gRingBufferTV.takePendingSave(tvPS);
-                OSReport("[SC] saveThread: takePending DRC=%u TV=%u\n", drcPS.count, tvPS.count);
-
-                OSReport("[SC] saveThread: clearing live buffers before restore\n");
-                gRingBuffer.clear();
-                gRingBufferTV.clear();
-
-                OSReport("[SC] saveThread: ensuring slots allocated before restore\n");
-                drcSlotsOk = gRingBuffer.allocSlots();
-                tvSlotsOk = gRingBufferTV.allocSlots();
-                OSReport("[SC] saveThread: allocSlots DRC=%d TV=%d\n", drcSlotsOk, tvSlotsOk);
-
-                OSReport("[SC] saveThread: restoring pending frames (DRC slots=%d TV slots=%d)\n",
-                         drcSlotsOk, tvSlotsOk);
-                if (drcSlotsOk) {
-                    restoreFrames(gRingBuffer, drcPS, "DRC");
-                } else {
-                    OSReport("[SC] saveThread: DRC slots OOM, will write %u frames directly\n", drcPS.count);
-                }
-                if (tvSlotsOk) {
-                    restoreFrames(gRingBufferTV, tvPS, "TV");
-                } else {
-                    OSReport("[SC] saveThread: TV slots OOM, will write %u frames directly\n", tvPS.count);
-                }
-                OSReport("[SC] saveThread: after restore DRC=%u TV=%u\n",
-                         gRingBuffer.count(), gRingBufferTV.count());
+                drcSlotsOk = false;
+                tvSlotsOk = false;
+                OSReport("[WiiURecorder] detached segment frames DRC=%u TV=%u; live capture continues\\n",
+                         drcPS.count, tvPS.count);
 
                 // If snapshot failed (NULL), fall back to reading from live buffer
                 // (only if ring buffer has slots, otherwise get(0)
@@ -178,7 +141,7 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
             const int16_t *micBuf = nullptr;
             size_t micSamps = 0;
             uint32_t micRate = 32000;
-            if (gMicEnabled) {
+            if (gMicEnabled && !writingPendingSegment) {
                 getAudioData(AUDIO_SRC_MIC, &micBuf, &micSamps, &micRate);
                 const CapturedFrame *firstFrame =
                     (gCaptureSource == CAPTURE_SOURCE_TV)
@@ -311,26 +274,30 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
                 tvPS.frames = nullptr; tvPS.count = 0;
             }
 
-            gRingBuffer.clear();
-            gRingBufferTV.clear();
-            OSReport("[SC] saveThread: after clear DRC=%u TV=%u\n",
+            if (!writingPendingSegment) {
+                gRingBuffer.clear();
+                gRingBufferTV.clear();
+                clearAudioBuffer();
+            }
+            OSReport("[WiiURecorder] live buffers after save DRC=%u TV=%u\n",
                      gRingBuffer.count(), gRingBufferTV.count());
-            clearAudioBuffer();
             gSaveRequested = false;
             OSReport("[SC] saveThread: gSaveRequested=0\n");
 
             if (gStopOnAutoSave) {
-                OSReport("[ScreenCapture] saveThread: auto-stop after save\n");
+                OSReport("[WiiURecorder] auto-stop after segment save\\n");
                 gEnabled = false;
+                gCapturing = false;
+                stopMicrophoneCapture();
                 stopEncodeThread(false);
                 destroyAudioCapture();
                 gRingBuffer.freeSlots();
                 gRingBufferTV.freeSlots();
                 NotificationModule_AddInfoNotification(
-                    "\ue01e ScreenCapture: Recording stopped.");
-            } else {
+                    "\ue01e WiiURecorder: Recording stopped.");
+            } else if (!writingPendingSegment) {
                 initAudioCapture();
-                gCapturing     = true;
+                gCapturing = true;
                 OSMemoryBarrier();
             }
         }
