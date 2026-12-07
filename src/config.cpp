@@ -10,6 +10,7 @@
 #include "utils/StringTools.h"
 #include <notifications/notifications.h>
 #include <wups.h>
+#include <coreinit/atomic.h>
 #include <wups/button_combo/api.h>
 #include <wups/config/WUPSConfigCategory.h>
 #include <wups/config/WUPSConfigItemBoolean.h>
