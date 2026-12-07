@@ -5,6 +5,8 @@
 #include <coreinit/memory.h>
 #include <coreinit/memdefaultheap.h>
 #include <coreinit/cache.h>
+#include <coreinit/mutex.h>
+#include <malloc.h>
 
 #define AUDIO_LOG(FMT, ARGS...) OSReport("[AudioCapture] " FMT "\n", ##ARGS)
 
@@ -16,6 +18,8 @@ struct AudioBuf {
 
 static AudioBuf sAudio[3];
 static uint32_t sMicSampleRate = 32000;
+static OSMutex sMicBufferMutex;
+static bool sMicMutexInitialized = false;
 
 static AudioBuf *bufFor(AudioSource src) {
     if (src == AUDIO_SRC_TV) return &sAudio[0];
@@ -25,6 +29,10 @@ static AudioBuf *bufFor(AudioSource src) {
 
 void initAudioCapture() {
     AUDIO_LOG("initAudioCapture()\n");
+    if (!sMicMutexInitialized) {
+        OSInitMutex(&sMicBufferMutex);
+        sMicMutexInitialized = true;
+    }
     uint32_t secs   = (uint32_t) gRingBufferSeconds;
     if (secs < 30) secs = 30;
     size_t bufSize  = (size_t) 48000 * 4 * secs;
@@ -55,6 +63,20 @@ void captureAudioBuffer(AudioSource src, const void *buffer, uint32_t size) {
     }
     if (size > 64 * 1024) {
         { static uint32_t t = 0; if ((++t % 60) == 1) AUDIO_LOG("DROP src=%d: size %u > 64K\n", (int)src, size); }
+        return;
+    }
+
+    if (src == AUDIO_SRC_MIC) {
+        OSLockMutex(&sMicBufferMutex);
+        size_t w = ab->writePos;
+        size_t pos = w % ab->capacity;
+        size_t first = size;
+        if (first > ab->capacity - pos) first = ab->capacity - pos;
+        memcpy((uint8_t *)ab->buf + pos, buffer, first);
+        if (first < size) memcpy(ab->buf, (const uint8_t *)buffer + first, size - first);
+        OSMemoryBarrier();
+        ab->writePos = w + size;
+        OSUnlockMutex(&sMicBufferMutex);
         return;
     }
 
@@ -104,8 +126,47 @@ void setMicrophoneSampleRate(uint32_t sampleRate) {
 
 void clearMicrophoneAudioBuffer() {
     AudioBuf *ab = &sAudio[2];
+    OSLockMutex(&sMicBufferMutex);
     ab->writePos = 0;
     if (ab->buf) memset(ab->buf, 0, ab->capacity);
+    OSUnlockMutex(&sMicBufferMutex);
+}
+
+bool copyMicrophoneRange(size_t startByte, size_t endByte,
+                         int16_t **outSamples, size_t *outSampleCount,
+                         uint32_t *outSampleRate) {
+    if (!outSamples || !outSampleCount) return false;
+    *outSamples = nullptr;
+    *outSampleCount = 0;
+    if (outSampleRate) *outSampleRate = sMicSampleRate;
+
+    AudioBuf *ab = &sAudio[2];
+    if (!ab->buf || endByte <= startByte || ((endByte - startByte) & 1)) return false;
+
+    OSLockMutex(&sMicBufferMutex);
+    const size_t writePos = ab->writePos;
+    const size_t length = endByte - startByte;
+    const size_t oldestRetained = writePos > ab->capacity ? writePos - ab->capacity : 0;
+    if (startByte < oldestRetained || endByte > writePos || length > ab->capacity) {
+        OSUnlockMutex(&sMicBufferMutex);
+        return false;
+    }
+
+    int16_t *copy = (int16_t *)malloc(length);
+    if (!copy) {
+        OSUnlockMutex(&sMicBufferMutex);
+        return false;
+    }
+    const size_t pos = startByte % ab->capacity;
+    size_t first = length;
+    if (first > ab->capacity - pos) first = ab->capacity - pos;
+    memcpy(copy, (uint8_t *)ab->buf + pos, first);
+    if (first < length) memcpy((uint8_t *)copy + first, ab->buf, length - first);
+    OSUnlockMutex(&sMicBufferMutex);
+
+    *outSamples = copy;
+    *outSampleCount = length / sizeof(int16_t);
+    return true;
 }
 
 void destroyAudioCapture() {
