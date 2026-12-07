@@ -353,7 +353,8 @@ void InitNotificationModule() {
                                       gJpegQuality, JPEG_QUALITY_CONFIG_DEFAULT);
     WUPSStorageAPI::SaveStorage();
 
-    if (gCaptureResolution < 0 || gCaptureResolution > 2) gCaptureResolution = RESOLUTION_CONFIG_DEFAULT;
+    if (gCaptureResolution < RESOLUTION_480x270 || gCaptureResolution > RESOLUTION_428x240)
+        gCaptureResolution = RESOLUTION_CONFIG_DEFAULT;
     if (gRingBufferSeconds < 15 || gRingBufferSeconds > RING_BUFFER_SECONDS_MAX)
         gRingBufferSeconds = SECONDS_CONFIG_DEFAULT;
     if (gCaptureSource < 0 || gCaptureSource > 2) gCaptureSource = CAPTURE_SOURCE_CONFIG_DEFAULT;
