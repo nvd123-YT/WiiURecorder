@@ -76,7 +76,7 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
                 size_t skipSamp  = skipBytes / sizeof(int16_t);
                 if (skipSamp >= rawSamps) skipSamp = 0;
 
-                *outBuf   = rawBuf   + skipSamp;
+                *outBuf   = rawBuf ? (rawBuf + skipSamp) : nullptr;
                 *outSamps = rawSamps - skipSamp;
                 *outRate  = rate;
                 OSReport("[SC] saveThread: prepareAudio src=%d rawSamps=%u skip=%u outSamps=%u ringCount=%u\n",
