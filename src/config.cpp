@@ -67,10 +67,10 @@ static void onRecordCombo(WUPSButtonCombo_ControllerTypes,
         startSaveThread();
         gEnabled   = true;
         gCapturing = true;
-        OSReport("[ScreenCapture] Recording started: %u sec buffer = %u frames, quality=%d, saveOnBufferEnd=%d\n",
+        OSReport("[WiiURecorder] Recording started: %u sec buffer = %u frames, quality=%d, saveOnBufferEnd=%d\n",
                  gRingBufferSeconds, gRingBufferFrameCount, gJpegQuality, gSaveOnBufferEnd);
 		NotificationModule_AddInfoNotification(
-		    "\ue01e ScreenCapture: Recording started.");
+		    "\ue01e WiiURecorder: Recording started.");
     } else {
         // Stop: disable hooks first, then free ALL resources
         gEnabled   = false;
@@ -81,7 +81,7 @@ static void onRecordCombo(WUPSButtonCombo_ControllerTypes,
         gRingBuffer.freeSlots();
         gRingBufferTV.freeSlots();
 		NotificationModule_AddInfoNotification(
-		    "\ue01e ScreenCapture: Recording stopped.");
+		    "\ue01e WiiURecorder: Recording stopped.");
     }
 
     WUPSStorageAPI::Store(ENABLED_CONFIG_STRING, gEnabled);
@@ -235,7 +235,7 @@ static WUPSConfigAPICallbackStatus ConfigMenuOpenedCallback(WUPSConfigCategoryHa
             &boolItemCallback));
 
 	} catch (std::exception &e) {
-	    OSReport("ScreenCapture config exception: %s\n", e.what());
+	    OSReport("WiiURecorder config exception: %s\n", e.what());
 	    return WUPSCONFIG_API_CALLBACK_RESULT_ERROR;
 	}
     return WUPSCONFIG_API_CALLBACK_RESULT_SUCCESS;
@@ -261,7 +261,7 @@ void InitNotificationModule() {
 }
 
 	void InitConfig() {
-	    WUPSConfigAPIOptionsV1 opts = {.name = "Screen Capture"};
+	    WUPSConfigAPIOptionsV1 opts = {.name = "WiiURecorder"};
     if (WUPSConfigAPI_Init(opts, ConfigMenuOpenedCallback, ConfigMenuClosedCallback)
             != WUPSCONFIG_API_RESULT_SUCCESS) {
 		DEBUG_FUNCTION_LINE("ScreenCapture: WUPSConfigAPI_Init failed\n");
