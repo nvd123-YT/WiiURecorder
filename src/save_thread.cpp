@@ -411,6 +411,13 @@ void stopSaveThread() {
     OSSetThreadPriority(sSaveThread, 0);
     OSJoinThread(sSaveThread, nullptr);
 
+    free(gDeferredAudioDRC);
+    free(gDeferredAudioTV);
+    gDeferredAudioDRC = nullptr;
+    gDeferredAudioTV = nullptr;
+    gDeferredAudioDRCSamps = gDeferredAudioTVSamps = 0;
+    gDeferredAudioDRCRate = gDeferredAudioTVRate = 0;
+
     free(sSaveThread); sSaveThread = nullptr;
     free(sSaveStack);  sSaveStack  = nullptr;
     sThreadSetup = false;
