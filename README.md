@@ -1,51 +1,70 @@
-# Screen Capture Plugin
+# WiiURecorder
 
-Record the screen and audio from the Wii U GamePad/TV to a ring buffer in RAM like the Nintendo Switch.
+WiiURecorder is a Wii U-first homebrew recording project. The initial target is an Aroma plugin that records gameplay video and game audio directly to SD or USB storage. A separate Wii U WUHB converter is planned for a later phase.
 
-## Usage
+> **Current status:** early development, based on [Sudachi-E/ScreenCapturePlugin](https://github.com/Sudachi-E/ScreenCapturePlugin). The current recorder is still a short RAM-buffer capture prototype. Continuous recording, segmented AVI output, microphone capture, and the converter are not implemented yet.
 
-1. Put the `.wps` in `sd:/wiiu/environments/aroma/plugins/` and reboot.
-2. Recording is always disabled by default.
-3. Press **L + ZR + PLUS** to start recording (you'll see a notification); Press **L + ZR + MINUS** to save the recording. Both combos configurable in the Aroma config menu.
-5. videos are saved in `fs:/vol/external01/wiiu/screencaptures/<AppName>/YYYY-MM-DD/`.
+## Wii U scope
 
-## Plugin details
+- Capture the Wii U TV output, GamePad output, or both.
+- Capture game audio.
+- Save recordings directly to SD/USB storage.
+- Prioritize image quality; allow performance to degrade rather than silently lowering configured quality.
+- Record continuously, splitting long sessions into independently finalized AVI/MJPEG files.
+- Optional GamePad microphone capture. It must be explicitly enabled by the user and remain **off by default**.
+- A separate WUHB application will later convert recordings to MP4 on the console.
 
-- **Capture resolution** - Higher resolutions produce a cleaner video but uses much more memory  and takes longer to save,  recording at **854×480** (the highest) can cause a **"Save FAILED"** notification or crash the console. The default resolution **480×270** is reliable and stable, I would recommend using **854×480** only in Virtual console games / lighter Wii U Games.
+The vWii backend is intentionally out of scope for the first development phase.
 
-- **Buffer duration** - **15s** buffer saves faster, **30s** buffer **45s** buffer records a longer video but may cause the console to crash depending on the game/application being recorded. Use **45s** only in virtual console games and light Wii U Games.
+## Current prototype
 
-**Capture source** - Choose which display to record:
-- **GamePad only** - Captures the GamePad screen only.
-- **TV only** - Captures the TV screen only.
-- **Both (two files)** - Captures both simultaneously. Writes two separate AVI files per save. Best at lower resolutions (428×240 or 480×270) and 30 seconds buffer duaration for a successful save.
+The inherited code currently provides:
 
-**JPEG quality** - Adjust the clarity of the video.
+- Aroma .wps plugin capture hooks.
+- TV/GamePad capture selection.
+- JPEG/MJPEG AVI output.
+- Game-audio capture into the AVI writer.
+- A RAM ring buffer with a short configurable duration.
 
-**Save on buffer end** - Saves the video once it reaches the end of the buffer.
+It does **not** yet provide unlimited recording. The existing buffer and batch AVI writer need to be replaced/extended for continuous file streaming and safe segment finalization.
 
-**Stop recording after saving** - Stops recording after a video is saved.
+## Planned recording behavior
 
-## Building
+1. Start/stop recording with a configurable controller button combination.
+2. Stream captured video and game audio to an asynchronous writer rather than accumulating an entire session in RAM.
+3. Rotate to a new AVI segment before the FAT32 file-size limit; target a conservative 2 GiB maximum per segment.
+4. Finalize each AVI index/header before closing it.
+5. Keep recording if microphone initialization fails; game audio/video must not depend on the microphone.
+6. Detect storage-full and write failures, show a notification, and close the current segment safely whenever possible.
 
-Requirements:
-- [wut](https://github.com/devkitPro/wut)
-- [wups](https://github.com/wiiu-env/WiiUPluginSystem)
-- [notification module](https://github.com/wiiu-env/NotificationModule)
+### Microphone privacy and controls
 
-```bash
-# run make
+GamePad microphone capture is a separate opt-in source:
+
+- Disabled by default on every fresh install.
+- Enabled only through an explicit Aroma configuration setting.
+- Clearly indicated while active.
+- Independently initialized and shut down; microphone failure must not stop gameplay recording.
+- Stored separately from game-audio capture in the internal pipeline so later MP4 conversion can offer a mix or separate track.
+
+The Wii U mic.rpl interface is documented, but its work-buffer/sample handling and real-console behavior still need to be validated before enabling capture in a release. See [Wii U implementation notes](docs/WII_U_IMPLEMENTATION.md).
+
+## Build
+
+The project uses the devkitPro Wii U toolchain, WUT, WUPS, WUMS, NotificationModule, and the existing JPEG/TurboJPEG dependencies.
+
+```sh
 make
-
-# With debug logging:
+make clean
 make DEBUG=1
 ```
 
-Output: `Screen_Capture.wps` copy to `sd:/wiiu/environments/aroma/plugins/`.
+Output: WiiURecorder.wps
 
-## Credits
+Install the plugin at:
 
-- Based on [StreamingPluginWiiU](https://github.com/Maschell/StreamingPluginWiiU) by [Maschell](https://github.com/Maschell)
+sd:/wiiu/environments/aroma/plugins/WiiURecorder.wps
 
+## Upstream and license
 
-
+This project is based on [Sudachi-E/ScreenCapturePlugin](https://github.com/Sudachi-E/ScreenCapturePlugin), which is GPL-3.0. Preserve the upstream license, copyright notices, and corresponding-source obligations when distributing modified builds.
