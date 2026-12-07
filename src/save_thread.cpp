@@ -5,6 +5,7 @@
 #include "avi_writer.h"
 #include "capture_utils.h"
 #include "audio_capture.h"
+#include "wav_writer.h"
 #include "fs/FSUtils.h"
 #include "utils/logger.h"
 #include "utils/StringTools.h"
@@ -107,7 +108,8 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
                     for (uint32_t i = 0; i < ps.count; i++) {
                         rb.push(ps.frames[i].data, ps.frames[i].size,
                                 ps.frames[i].timestamp, ps.frames[i].audioWritePos,
-                                ps.frames[i].width, ps.frames[i].height);
+                                ps.frames[i].width, ps.frames[i].height,
+                                ps.frames[i].micWritePos);
                         ps.frames[i].data = nullptr;
                     }
                     free(ps.frames);
