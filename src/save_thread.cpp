@@ -302,6 +302,46 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
             gSaveRequested = false;
             OSReport("[SC] saveThread: gSaveRequested=0\n");
 
+            const bool queuedFrames =
+                (gCaptureSource == CAPTURE_SOURCE_TV)
+                    ? gRingBufferTV.hasPendingSave()
+                    : (gCaptureSource == CAPTURE_SOURCE_BOTH)
+                        ? (gRingBuffer.hasPendingSave() || gRingBufferTV.hasPendingSave())
+                        : gRingBuffer.hasPendingSave();
+
+            if (gStopOnAutoSave) {
+                free(gDeferredAudioDRC);
+                free(gDeferredAudioTV);
+                gDeferredAudioDRC = nullptr;
+                gDeferredAudioTV = nullptr;
+                gDeferredAudioDRCSamps = gDeferredAudioTVSamps = 0;
+                gDeferredAudioDRCRate = gDeferredAudioTVRate = 0;
+            } else if (writingPendingSegment && queuedFrames) {
+                // Promote the queued segment's audio snapshot. The next CMD_SAVE
+                // takes its detached frames from the ring buffers.
+                gPendingAudioDRC = gDeferredAudioDRC;
+                gPendingAudioDRCSamps = gDeferredAudioDRCSamps;
+                gPendingAudioDRCRate = gDeferredAudioDRCRate;
+                gPendingAudioTV = gDeferredAudioTV;
+                gPendingAudioTVSamps = gDeferredAudioTVSamps;
+                gPendingAudioTVRate = gDeferredAudioTVRate;
+                gDeferredAudioDRC = nullptr;
+                gDeferredAudioTV = nullptr;
+                gDeferredAudioDRCSamps = gDeferredAudioTVSamps = 0;
+                gDeferredAudioDRCRate = gDeferredAudioTVRate = 0;
+                gUsePendingSave = true;
+                OSMemoryBarrier();
+                OSReport("[WiiURecorder] promoting queued segment to save thread\\n");
+                requestSave();
+            } else if (!queuedFrames) {
+                free(gDeferredAudioDRC);
+                free(gDeferredAudioTV);
+                gDeferredAudioDRC = nullptr;
+                gDeferredAudioTV = nullptr;
+                gDeferredAudioDRCSamps = gDeferredAudioTVSamps = 0;
+                gDeferredAudioDRCRate = gDeferredAudioTVRate = 0;
+            }
+
             if (gStopOnAutoSave) {
                 OSReport("[WiiURecorder] auto-stop after segment save\\n");
                 gEnabled = false;
