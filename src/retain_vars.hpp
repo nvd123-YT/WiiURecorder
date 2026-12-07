@@ -19,6 +19,7 @@ extern bool gIsInGame;
 extern bool gEnabled;
 extern bool gMicEnabled;
 
+extern int32_t gStorageTarget;
 extern int32_t gCaptureResolution;
 extern int32_t gRingBufferSeconds;
 extern int32_t gJpegQuality;
