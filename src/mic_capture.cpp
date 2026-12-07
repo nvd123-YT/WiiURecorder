@@ -111,6 +111,7 @@ bool startMicrophoneCapture() {
             std::min(status.availableData, (int)MIC_SAMPLE_CAPACITY));
     }
 
+    setMicrophoneSampleRate(sMicSampleRate);
     OSReport("[WiiURecorder] GamePad microphone active at %u Hz\n", sMicSampleRate);
     return true;
 }
