@@ -62,7 +62,7 @@ make DEBUG=1
 
 Output: `WiiURecorder.wps`
 
-A GitHub Actions workflow builds the plugin and uploads the WPS as an artifact.
+The GitHub Actions workflow builds inside a pinned Wii U toolchain container and uploads `WiiURecorder.wps` as an artifact.
 
 Install the plugin at:
 
