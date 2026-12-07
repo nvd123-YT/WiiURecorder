@@ -2,7 +2,7 @@
 
 WiiURecorder is a Wii U-first homebrew recording project. The initial target is an Aroma plugin that records gameplay video and game audio directly to SD or USB storage. A separate Wii U WUHB converter is planned for a later phase.
 
-> **Current status:** early development, based on [Sudachi-E/ScreenCapturePlugin](https://github.com/Sudachi-E/ScreenCapturePlugin). The current recorder is still a short RAM-buffer capture prototype. Continuous recording, segmented AVI output, microphone capture, and the converter are not implemented yet.
+> **Current status:** early development, based on [Sudachi-E/ScreenCapturePlugin](https://github.com/Sudachi-E/ScreenCapturePlugin). The current recorder is still a short RAM-buffer capture prototype. Continuous recording and segmented AVI output are not implemented yet. Optional GamePad microphone capture has been added as an experimental separate WAV sidecar and still requires real-console testing. The converter is not implemented yet.
 
 ## Wii U scope
 
@@ -11,7 +11,7 @@ WiiURecorder is a Wii U-first homebrew recording project. The initial target is 
 - Save recordings directly to SD/USB storage.
 - Prioritize image quality; allow performance to degrade rather than silently lowering configured quality.
 - Record continuously, splitting long sessions into independently finalized AVI/MJPEG files.
-- Optional GamePad microphone capture. It must be explicitly enabled by the user and remain **off by default**.
+- Optional GamePad microphone capture, explicitly enabled by the user and **off by default**. Captured microphone audio is saved as a separate mono PCM WAV sidecar next to the AVI; game audio remains in the AVI.
 - A separate WUHB application will later convert recordings to MP4 on the console.
 
 The vWii backend is intentionally out of scope for the first development phase.
@@ -25,8 +25,9 @@ The inherited code currently provides:
 - JPEG/MJPEG AVI output.
 - Game-audio capture into the AVI writer.
 - A RAM ring buffer with a short configurable duration.
+- Experimental opt-in GamePad microphone capture through dynamically loaded mic.rpl, with a separate PCM WAV sidecar.
 
-It does **not** yet provide unlimited recording. The existing buffer and batch AVI writer need to be replaced/extended for continuous file streaming and safe segment finalization.
+It does **not** yet provide unlimited recording. The existing buffer and batch AVI writer need to be replaced/extended for continuous file streaming and safe segment finalization. Microphone capture is experimental and needs hardware verification, including sample timing and long-session behavior.
 
 ## Planned recording behavior
 
