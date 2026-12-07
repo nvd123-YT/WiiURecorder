@@ -58,7 +58,7 @@ The repository includes a pinned Docker build environment. The GitHub Actions wo
 
 ## Acceptance tests still required
 
-- Build succeeds in CI with all new source files linked.
+- CI build passes with all new source files linked and uploads the Aroma WPS artifact. Real-console validation is still outstanding.
 - Fresh install: microphone setting is off and no microphone API is opened.
 - Mic disabled: gameplay video and game audio work normally.
 - Mic enabled: WAV sidecar contains valid PCM16 audio at the reported sample rate and is aligned with the matching AVI segment.
