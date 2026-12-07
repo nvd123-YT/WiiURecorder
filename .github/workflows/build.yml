@@ -1,0 +1,41 @@
+name: Wii U build
+
+on:
+  push:
+    branches: [master, "wiiu/**"]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkitppc:latest
+    steps:
+      - name: Install Wii U toolchain packages
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm wut wups wums git make
+      - uses: actions/checkout@v4
+        with:
+          path: WiiURecorder
+      - name: Fetch upstream JPEG libraries
+        run: |
+          git clone --depth 1 https://github.com/Maschell/StreamingPluginWiiU.git ../StreamingPluginWiiU-master
+      - name: Build notification library
+        run: |
+          git clone --depth 1 https://github.com/wiiu-env/libnotifications.git ../libnotifications
+          make -C ../libnotifications
+          make -C ../libnotifications install
+      - name: Build WiiURecorder
+        working-directory: WiiURecorder
+        run: |
+          make clean
+          make
+      - name: Upload Aroma plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: WiiURecorder-wps
+          path: WiiURecorder/WiiURecorder.wps
+          if-no-files-found: error
