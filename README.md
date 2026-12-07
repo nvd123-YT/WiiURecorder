@@ -2,7 +2,7 @@
 
 WiiURecorder is a Wii U-first homebrew recording project. The initial target is an Aroma plugin that records gameplay video and game audio directly to SD or USB storage. A separate Wii U WUHB converter is planned for a later phase.
 
-> **Current status:** early development, based on [Sudachi-E/ScreenCapturePlugin](https://github.com/Sudachi-E/ScreenCapturePlugin). The development branch now has segmented auto-save that keeps the next segment capturing while the previous segment is written, plus optional GamePad microphone WAV sidecars. These changes are not yet build- or hardware-verified. The MP4 converter is not implemented yet.
+> **Current status:** early development, based on [Sudachi-E/ScreenCapturePlugin](https://github.com/Sudachi-E/ScreenCapturePlugin). The development branch now has segmented auto-save that keeps the next segment capturing while the previous segment is written, plus optional GamePad microphone WAV sidecars. The Wii U CI build passes and uploads a WPS artifact; real-console recording and microphone tests are still outstanding. The MP4 converter is not implemented yet.
 
 ## Wii U scope
 
