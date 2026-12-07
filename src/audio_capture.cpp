@@ -98,6 +98,10 @@ void clearAudioBuffer() {
     }
 }
 
+void setMicrophoneSampleRate(uint32_t sampleRate) {
+    if (sampleRate >= 8000 && sampleRate <= 96000) sMicSampleRate = sampleRate;
+}
+
 void clearMicrophoneAudioBuffer() {
     AudioBuf *ab = &sAudio[2];
     ab->writePos = 0;
