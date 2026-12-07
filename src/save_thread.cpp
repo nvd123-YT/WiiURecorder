@@ -175,6 +175,23 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
                              &tvBuf,  &tvSamps,  &tvRate);
             }
 
+            const int16_t *micBuf = nullptr;
+            size_t micSamps = 0;
+            uint32_t micRate = 32000;
+            if (gMicEnabled) {
+                getAudioData(AUDIO_SRC_MIC, &micBuf, &micSamps, &micRate);
+                const CapturedFrame *firstFrame =
+                    (gCaptureSource == CAPTURE_SOURCE_TV)
+                        ? gRingBufferTV.get(0) : gRingBuffer.get(0);
+                size_t micSkip = firstFrame
+                    ? (size_t)(firstFrame->micWritePos / sizeof(int16_t)) : 0;
+                if (micSkip > micSamps) micSkip = 0;
+                if (micBuf && micSkip > 0) micBuf += micSkip;
+                micSamps -= micSkip;
+                OSReport("[WiiURecorder] microphone sidecar: %u samples at %u Hz\\n",
+                         (uint32_t)micSamps, micRate);
+            }
+
             OSReport("[SC] saveThread: frames to write — DRC=%u TV=%u audio DRC=%u TV=%u\n",
                      gRingBuffer.count(), gRingBufferTV.count(),
                      (uint32_t)drcSamps, (uint32_t)tvSamps);
@@ -255,6 +272,13 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
             }
 
             OSReport("[SC] saveThread: writeAVI returned %d\n", ok);
+
+            if (gMicEnabled && micBuf && micSamps > 0) {
+                if (!writeMonoWav(base + "_MIC.wav", micBuf, micSamps, micRate)) {
+                    NotificationModule_AddErrorNotification(
+                        "WiiURecorder: Microphone WAV could not be saved.");
+                }
+            }
             if (ok) {
 		NotificationModule_AddInfoNotification(
 	    "\ue01e ScreenCapture: Video saved!");
