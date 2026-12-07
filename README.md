@@ -2,7 +2,7 @@
 
 WiiURecorder is a Wii U-first homebrew recording project. The initial target is an Aroma plugin that records gameplay video and game audio directly to SD or USB storage. A separate Wii U WUHB converter is planned for a later phase.
 
-> **Current status:** early development, based on [Sudachi-E/ScreenCapturePlugin](https://github.com/Sudachi-E/ScreenCapturePlugin). The current recorder is still a short RAM-buffer capture prototype. Continuous segmented recording and optional GamePad microphone WAV sidecars are now implemented in the development branch. Both features remain experimental until the Wii U build and sustained real-console tests pass. The converter is not implemented yet.
+> **Current status:** early development, based on [Sudachi-E/ScreenCapturePlugin](https://github.com/Sudachi-E/ScreenCapturePlugin). The development branch now has segmented auto-save that keeps the next segment capturing while the previous segment is written, plus optional GamePad microphone WAV sidecars. These changes are not yet build- or hardware-verified. The MP4 converter is not implemented yet.
 
 ## Wii U scope
 
@@ -27,7 +27,7 @@ The current development branch provides:
 - A RAM ring buffer with a short configurable duration.
 - Experimental opt-in GamePad microphone capture through dynamically loaded mic.rpl, with a separate PCM WAV sidecar.
 
-Continuous mode rotates through bounded segments rather than keeping an entire session in RAM. Each segment is written as a separate AVI while the next segment is captured. If storage cannot finish writing before the next segment boundary, frames can still be lost; queueing/back-pressure and sustained-throughput handling remain active development items. Microphone capture is experimental and needs hardware verification, including sample timing, WAV synchronization, and long-session behavior.
+**This is not yet a proven unlimited recorder.** It uses bounded RAM buffers for each segment, then writes the detached segment to AVI while the next segment is captured. If saving takes longer than the next segment interval, the single-pending-segment design can still lose footage. A multi-segment queue, overload handling, and sustained-throughput testing remain necessary before calling it reliable for long sessions. Microphone capture is experimental and needs hardware verification, including sample timing, WAV synchronization, and long-session behavior.
 
 ## Planned recording behavior
 
