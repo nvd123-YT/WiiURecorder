@@ -64,9 +64,14 @@ static void onRecordCombo(WUPSButtonCombo_ControllerTypes,
         gRingBuffer.allocSlots();
         gRingBufferTV.allocSlots();
         initAudioCapture();
-        if (gMicEnabled && !startMicrophoneCapture()) {
-            NotificationModule_AddErrorNotification(
-                "WiiURecorder: GamePad microphone unavailable; video/game audio will continue.");
+        if (gMicEnabled) {
+            if (!startMicrophoneCapture()) {
+                NotificationModule_AddErrorNotification(
+                    "WiiURecorder: GamePad microphone unavailable; video/game audio will continue.");
+            } else {
+                NotificationModule_AddInfoNotification(
+                    "WiiURecorder: GamePad microphone recording is ON.");
+            }
         }
         startEncodeThread();
         startSaveThread();
@@ -112,9 +117,14 @@ static void boolItemCallback(ConfigItemBoolean *item, bool newValue) {
                 if (!startMicrophoneCapture()) {
                     NotificationModule_AddErrorNotification(
                         "WiiURecorder: GamePad microphone unavailable.");
+                } else {
+                    NotificationModule_AddInfoNotification(
+                        "WiiURecorder: GamePad microphone recording is ON.");
                 }
             } else {
                 stopMicrophoneCapture();
+                NotificationModule_AddInfoNotification(
+                    "WiiURecorder: GamePad microphone recording is OFF.");
             }
             gCapturing = wasCapturing && gEnabled;
         }
