@@ -3,6 +3,7 @@
 #include "ring_buffer.h"
 #include "retain_vars.hpp"
 #include "audio_capture.h"
+#include "mic_capture.h"
 #include "save_thread.h"
 #include "utils/logger.h"
 #include <gx2/event.h>
@@ -495,8 +496,12 @@ static int32_t encodeThreadEntry([[maybe_unused]] int argc, const char **argv) {
         if (copy) {
             memcpy(copy, jpegBuf, jpegSize);
             RingBuffer &buf = cs->isTV ? gRingBufferTV : gRingBuffer;
+            // Poll mic.rpl on the encode worker, never from the GX2 hook.
+            // It is inert unless the user explicitly enabled microphone capture.
+            if (gMicEnabled) captureMicrophoneFrame();
             bool cycled = buf.push(copy, (size_t) jpegSize, cs->timestamp,
-                                   cs->audioWritePos, w, h);
+                                   cs->audioWritePos, w, h,
+                                   getAudioWritePos(AUDIO_SRC_MIC));
 
             uint32_t cnt = buf.count();
             OSReport("[SC] Encode: pushed to %s, cycled=%d, cnt=%u/%u\n",
