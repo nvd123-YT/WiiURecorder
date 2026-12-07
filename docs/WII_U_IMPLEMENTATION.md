@@ -25,7 +25,7 @@ The new-install default enables auto-save on buffer end. The user can select 15,
 4. The save thread writes the detached segment to AVI while the encode/capture path continues filling the next segment.
 5. AVI files and optional microphone WAV sidecars are written to the selected SD or USB destination.
 
-This removes the previous pause during AVI writing for the auto-save path. It is **not yet a proven unlimited recorder**: there is only one pending segment slot. If storage takes longer than the next segment interval, the next boundary can arrive while the previous save is still active and footage can be lost. A multi-segment queue, explicit back-pressure, and dropped-frame reporting are still needed.
+This removes the previous pause during AVI writing for the auto-save path. It is **not yet a proven unlimited recorder**: it can hold one additional completed segment behind the active save, including that segment's game-audio snapshot. If storage falls behind by more than one segment, footage can still be lost. A larger bounded queue, explicit back-pressure, and dropped-frame reporting are still needed.
 
 The current AVI writer is still a batch writer over a completed segment. It does not yet stream individual AVI chunks directly to disk. File-size-triggered rotation and robust crash recovery also remain to be implemented.
 
