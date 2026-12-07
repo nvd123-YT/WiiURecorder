@@ -17,4 +17,7 @@ uint64_t getAudioWritePos(AudioSource src);
 void clearAudioBuffer();
 void clearMicrophoneAudioBuffer();
 void setMicrophoneSampleRate(uint32_t sampleRate);
+bool copyMicrophoneRange(size_t startByte, size_t endByte,
+                         int16_t **outSamples, size_t *outSampleCount,
+                         uint32_t *outSampleRate);
 void destroyAudioCapture();
