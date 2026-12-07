@@ -66,6 +66,7 @@ bool loadMicModule() {
 bool startMicrophoneCapture() {
     if (sMicOpened) return true;
     if (!loadMicModule()) return false;
+    if (!initMicrophoneAudioBuffer()) return false;
 
     sMicWork.sampleMaxCount = MIC_SAMPLE_CAPACITY;
     sMicWork.sampleBuffer = memalign(0x40, MIC_SAMPLE_CAPACITY * sizeof(int16_t));
