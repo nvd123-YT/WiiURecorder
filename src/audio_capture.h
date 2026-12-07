@@ -11,6 +11,7 @@ enum AudioSource {
 
 void captureAudioBuffer(AudioSource src, const void *buffer, uint32_t size);
 void initAudioCapture();
+bool initMicrophoneAudioBuffer();
 void stopAudioCapture();
 void getAudioData(AudioSource src, const int16_t **data, size_t *numSamples, uint32_t *sampleRate);
 uint64_t getAudioWritePos(AudioSource src);
