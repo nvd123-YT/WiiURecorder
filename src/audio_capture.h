@@ -6,6 +6,7 @@
 enum AudioSource {
     AUDIO_SRC_TV,
     AUDIO_SRC_DRC,
+    AUDIO_SRC_MIC,
 };
 
 void captureAudioBuffer(AudioSource src, const void *buffer, uint32_t size);
