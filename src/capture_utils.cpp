@@ -541,10 +541,16 @@ static int32_t encodeThreadEntry([[maybe_unused]] int argc, const char **argv) {
                     };
                     free(gPendingAudioDRC);
                     free(gPendingAudioTV);
-                    bool drcSnapOk = snapshotAudio(AUDIO_SRC_DRC,
-                                                   &gPendingAudioDRC, &gPendingAudioDRCSamps, &gPendingAudioDRCRate);
-                    bool tvSnapOk  = snapshotAudio(AUDIO_SRC_TV,
-                                                   &gPendingAudioTV, &gPendingAudioTVSamps, &gPendingAudioTVRate);
+                    gPendingAudioDRC = nullptr;
+                    gPendingAudioTV = nullptr;
+                    gPendingAudioDRCSamps = gPendingAudioTVSamps = 0;
+                    gPendingAudioDRCRate = gPendingAudioTVRate = 0;
+                    const bool drcSnapOk = (gCaptureSource == CAPTURE_SOURCE_TV) ||
+                        snapshotAudio(AUDIO_SRC_DRC, &gPendingAudioDRC,
+                                      &gPendingAudioDRCSamps, &gPendingAudioDRCRate);
+                    const bool tvSnapOk = (gCaptureSource == CAPTURE_SOURCE_DRC) ||
+                        snapshotAudio(AUDIO_SRC_TV, &gPendingAudioTV,
+                                      &gPendingAudioTVSamps, &gPendingAudioTVRate);
                     OSReport("[SC] Encode: audio snapshots DRC=%d TV=%d\n", drcSnapOk, tvSnapOk);
 
                     const bool selectedAudioReady =
@@ -588,12 +594,12 @@ static int32_t encodeThreadEntry([[maybe_unused]] int argc, const char **argv) {
                             *outRate = rate;
                             return false;
                         };
-                        const bool deferredDRC = snapshotDeferredAudio(
-                            AUDIO_SRC_DRC, &gDeferredAudioDRC,
-                            &gDeferredAudioDRCSamps, &gDeferredAudioDRCRate);
-                        const bool deferredTV = snapshotDeferredAudio(
-                            AUDIO_SRC_TV, &gDeferredAudioTV,
-                            &gDeferredAudioTVSamps, &gDeferredAudioTVRate);
+                        const bool deferredDRC = (gCaptureSource == CAPTURE_SOURCE_TV) ||
+                            snapshotDeferredAudio(AUDIO_SRC_DRC, &gDeferredAudioDRC,
+                                                  &gDeferredAudioDRCSamps, &gDeferredAudioDRCRate);
+                        const bool deferredTV = (gCaptureSource == CAPTURE_SOURCE_DRC) ||
+                            snapshotDeferredAudio(AUDIO_SRC_TV, &gDeferredAudioTV,
+                                                  &gDeferredAudioTVSamps, &gDeferredAudioTVRate);
                         const bool selectedDeferredReady =
                             (gCaptureSource == CAPTURE_SOURCE_TV) ? deferredTV :
                             (gCaptureSource == CAPTURE_SOURCE_BOTH) ? (deferredDRC && deferredTV) :
