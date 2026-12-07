@@ -27,7 +27,7 @@ The current development branch provides:
 - A RAM ring buffer with a short configurable duration.
 - Experimental opt-in GamePad microphone capture through dynamically loaded mic.rpl, with a separate PCM WAV sidecar.
 
-**This is not yet a proven unlimited recorder.** It uses bounded RAM buffers for each segment, then writes the detached segment to AVI while the next segment is captured. If saving takes longer than the next segment interval, the single-pending-segment design can still lose footage. A multi-segment queue, overload handling, and sustained-throughput testing remain necessary before calling it reliable for long sessions. Microphone capture is experimental and needs hardware verification, including sample timing, WAV synchronization, and long-session behavior.
+**This is not yet a proven unlimited recorder.** It uses bounded RAM buffers for each segment, then writes the detached segment to AVI while the next segment is captured. If storage falls behind, the recorder can queue one additional completed segment while the previous AVI is being written. If it falls behind by more than that one-segment backlog, footage can still be lost. A larger bounded queue, explicit back-pressure, and sustained-throughput testing remain necessary before calling it reliable for long sessions. Microphone capture is experimental and needs hardware verification, including sample timing, WAV synchronization, and long-session behavior.
 
 ## Planned recording behavior
 
