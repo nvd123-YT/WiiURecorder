@@ -96,10 +96,11 @@ ON_APPLICATION_START() {
 }
 
 ON_APPLICATION_REQUESTS_EXIT() {
+    gCapturing = false;
     stopMicrophoneCapture();
-    destroyAudioCapture();
-    stopEncodeThread();
+    stopEncodeThread(true);
     stopSaveThread();
+    destroyAudioCapture();
     deinitLogging();
 	OSReport("ScreenCapture: application exited\n");
 }
