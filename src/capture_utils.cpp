@@ -525,7 +525,7 @@ static int32_t encodeThreadEntry([[maybe_unused]] int argc, const char **argv) {
                         uint32_t rate = 0;
                         getAudioData(src, &buf, &samps, &rate);
                         size_t bytes = samps * sizeof(int16_t);
-                        *outSamples = (int16_t *) malloc(bytes);
+                        *outSamples = (bytes > 0 && buf) ? (int16_t *)malloc(bytes) : nullptr;
                         if (*outSamples) {
                             memcpy(*outSamples, buf, bytes);
                             *outNum = samps;
@@ -569,8 +569,8 @@ static int32_t encodeThreadEntry([[maybe_unused]] int argc, const char **argv) {
                             uint32_t rate = 48000;
                             getAudioData(src, &buf, &samps, &rate);
                             const size_t bytes = samps * sizeof(int16_t);
-                            *outSamples = (bytes > 0) ? (int16_t *)malloc(bytes) : nullptr;
-                            if (*outSamples && buf) {
+                            *outSamples = (bytes > 0 && buf) ? (int16_t *)malloc(bytes) : nullptr;
+                            if (*outSamples) {
                                 memcpy(*outSamples, buf, bytes);
                                 *outNum = samps;
                                 *outRate = rate;
