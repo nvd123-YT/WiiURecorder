@@ -27,32 +27,70 @@ static AudioBuf *bufFor(AudioSource src) {
     return &sAudio[1];
 }
 
-void initAudioCapture() {
-    AUDIO_LOG("initAudioCapture()\n");
+bool initMicrophoneAudioBuffer() {
     if (!sMicMutexInitialized) {
         OSInitMutex(&sMicBufferMutex);
         sMicMutexInitialized = true;
     }
-    uint32_t secs   = (uint32_t) gRingBufferSeconds;
+    uint32_t secs = (uint32_t)gRingBufferSeconds;
     if (secs < 30) secs = 30;
-    size_t bufSize  = (size_t) 48000 * 4 * secs;
+    const size_t requiredBytes = (size_t)48000 * 4 * secs * 2;
+    AudioBuf *ab = &sAudio[2];
+    if (!ab->buf || ab->capacity < requiredBytes) {
+        if (ab->buf) {
+            MEMFreeToDefaultHeap(ab->buf);
+            ab->buf = nullptr;
+        }
+        ab->buf = (int16_t *)MEMAllocFromDefaultHeapEx(requiredBytes, 0x40);
+        if (!ab->buf) {
+            ab->capacity = 0;
+            AUDIO_LOG("microphone buffer allocation failed (%u bytes)!\\n",
+                      (uint32_t)requiredBytes);
+            return false;
+        }
+        ab->capacity = requiredBytes;
+    }
+    OSLockMutex(&sMicBufferMutex);
+    memset(ab->buf, 0, ab->capacity);
+    ab->writePos = 0;
+    OSUnlockMutex(&sMicBufferMutex);
+    return true;
+}
 
-    for (int i = 0; i < 3; i++) {
+void initAudioCapture() {
+    AUDIO_LOG("initAudioCapture()\\n");
+    if (!sMicMutexInitialized) {
+        OSInitMutex(&sMicBufferMutex);
+        sMicMutexInitialized = true;
+    }
+    uint32_t secs = (uint32_t)gRingBufferSeconds;
+    if (secs < 30) secs = 30;
+    const size_t bufSize = (size_t)48000 * 4 * secs;
+
+    for (int i = 0; i < 2; i++) {
         AudioBuf *ab = &sAudio[i];
-        const size_t sourceBufSize = (i == 2) ? (bufSize * 2) : bufSize;
-        if (!ab->buf || ab->capacity < sourceBufSize) {
-            if (ab->buf) { MEMFreeToDefaultHeap(ab->buf); ab->buf = nullptr; }
-            ab->buf = (int16_t *) MEMAllocFromDefaultHeapEx(sourceBufSize, 0x40);
+        if (!ab->buf || ab->capacity < bufSize) {
+            if (ab->buf) {
+                MEMFreeToDefaultHeap(ab->buf);
+                ab->buf = nullptr;
+            }
+            ab->buf = (int16_t *)MEMAllocFromDefaultHeapEx(bufSize, 0x40);
             if (!ab->buf) {
-                AUDIO_LOG("source %d ALLOCATION FAILED (%u bytes)!\\n", i, (uint32_t)sourceBufSize);
+                AUDIO_LOG("game-audio buffer %d allocation failed (%u bytes)!\\n",
+                          i, (uint32_t)bufSize);
                 ab->capacity = 0;
                 continue;
             }
-            memset(ab->buf, 0, sourceBufSize);
-            ab->capacity = sourceBufSize;
-            AUDIO_LOG("source %d allocated %u bytes at %p\\n", i, (uint32_t)sourceBufSize, (void*)ab->buf);
+            memset(ab->buf, 0, bufSize);
+            ab->capacity = bufSize;
         }
         ab->writePos = 0;
+    }
+
+    if (gMicEnabled) {
+        initMicrophoneAudioBuffer();
+    } else if (sAudio[2].buf) {
+        clearMicrophoneAudioBuffer();
     }
 }
 
