@@ -39,9 +39,10 @@ void initAudioCapture() {
 
     for (int i = 0; i < 3; i++) {
         AudioBuf *ab = &sAudio[i];
-        if (!ab->buf || ab->capacity < bufSize) {
+        const size_t sourceBufSize = (i == 2) ? (bufSize * 2) : bufSize;
+        if (!ab->buf || ab->capacity < sourceBufSize) {
             if (ab->buf) { MEMFreeToDefaultHeap(ab->buf); ab->buf = nullptr; }
-            ab->buf = (int16_t *) MEMAllocFromDefaultHeapEx(bufSize, 0x40);
+            ab->buf = (int16_t *) MEMAllocFromDefaultHeapEx(sourceBufSize, 0x40);
             if (!ab->buf) {
                 AUDIO_LOG("source %d ALLOCATION FAILED (%u bytes)!\n", i, (uint32_t)bufSize);
                 ab->capacity = 0;
