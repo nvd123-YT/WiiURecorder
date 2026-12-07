@@ -557,14 +557,50 @@ static int32_t encodeThreadEntry([[maybe_unused]] int argc, const char **argv) {
                     requestSave();
                     OSReport("[SC] Encode: requestSave() returned, gSaveReq=%d\n", gSaveRequested);
                 } else {
-                    OSReport("[SC] Encode: CYCLE — skip save (saveOnEnd=%d gSaveReq=%d)\n",
-                             gSaveOnBufferEnd, gSaveRequested);
-                    if (gSaveOnBufferEnd && gSaveRequested) {
-                        NotificationModule_AddInfoNotification(
-                            "\ue01e ScreenCapture: Buffer full while saving! Some frames were lost. Try reducing buffer duration.");
+                    OSReport("[WiiURecorder] segment boundary reached while save thread is busy\\n");
+                    if (gSaveOnBufferEnd && gSaveRequested &&
+                        !gDeferredAudioDRC && !gDeferredAudioTV) {
+                        auto snapshotDeferredAudio = [](AudioSource src,
+                                                        int16_t **outSamples,
+                                                        size_t *outNum,
+                                                        uint32_t *outRate) {
+                            const int16_t *buf = nullptr;
+                            size_t samps = 0;
+                            uint32_t rate = 48000;
+                            getAudioData(src, &buf, &samps, &rate);
+                            const size_t bytes = samps * sizeof(int16_t);
+                            *outSamples = (bytes > 0) ? (int16_t *)malloc(bytes) : nullptr;
+                            if (*outSamples && buf) {
+                                memcpy(*outSamples, buf, bytes);
+                                *outNum = samps;
+                                *outRate = rate;
+                                return true;
+                            }
+                            *outNum = 0;
+                            *outRate = rate;
+                            return false;
+                        };
+                        const bool deferredDRC = snapshotDeferredAudio(
+                            AUDIO_SRC_DRC, &gDeferredAudioDRC,
+                            &gDeferredAudioDRCSamps, &gDeferredAudioDRCRate);
+                        const bool deferredTV = snapshotDeferredAudio(
+                            AUDIO_SRC_TV, &gDeferredAudioTV,
+                            &gDeferredAudioTVSamps, &gDeferredAudioTVRate);
+                        if (!deferredDRC && !deferredTV) {
+                            NotificationModule_AddErrorNotification(
+                                "WiiURecorder: Could not queue the next segment's audio.");
+                        } else {
+                            NotificationModule_AddInfoNotification(
+                                "WiiURecorder: Queued one segment behind the active save.");
+                        }
+                    } else if (gSaveOnBufferEnd && gSaveRequested) {
+                        NotificationModule_AddErrorNotification(
+                            "WiiURecorder: Storage is falling behind; another segment may be lost.");
                     }
+                    // The current segment's audio has already been snapshotted.
+                    // Reset for the next live segment; a queued snapshot remains separate.
                     clearAudioBuffer();
-                    OSReport("[SC] Encode: cleared audio buffer after skip\n");
+                    OSReport("[WiiURecorder] reset live audio buffers at segment boundary\\n");
                 }
             }
         }
