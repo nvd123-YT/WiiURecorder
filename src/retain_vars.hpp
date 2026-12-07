@@ -41,6 +41,13 @@ extern int16_t *gPendingAudioTV;
 extern size_t   gPendingAudioTVSamps;
 extern uint32_t gPendingAudioTVRate;
 
+extern int16_t *gDeferredAudioDRC;
+extern size_t gDeferredAudioDRCSamps;
+extern uint32_t gDeferredAudioDRCRate;
+extern int16_t *gDeferredAudioTV;
+extern size_t gDeferredAudioTVSamps;
+extern uint32_t gDeferredAudioTVRate;
+
 extern GX2SurfaceFormat gDRCSurfaceFormat;
 
 extern GX2SurfaceFormat gTVSurfaceFormat;
