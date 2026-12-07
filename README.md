@@ -2,15 +2,15 @@
 
 WiiURecorder is a Wii U-first homebrew recording project. The initial target is an Aroma plugin that records gameplay video and game audio directly to SD or USB storage. A separate Wii U WUHB converter is planned for a later phase.
 
-> **Current status:** early development, based on [Sudachi-E/ScreenCapturePlugin](https://github.com/Sudachi-E/ScreenCapturePlugin). The current recorder is still a short RAM-buffer capture prototype. Continuous recording and segmented AVI output are not implemented yet. Optional GamePad microphone capture has been added as an experimental separate WAV sidecar and still requires real-console testing. The converter is not implemented yet.
+> **Current status:** early development, based on [Sudachi-E/ScreenCapturePlugin](https://github.com/Sudachi-E/ScreenCapturePlugin). The current recorder is still a short RAM-buffer capture prototype. Continuous segmented recording and optional GamePad microphone WAV sidecars are now implemented in the development branch. Both features remain experimental until the Wii U build and sustained real-console tests pass. The converter is not implemented yet.
 
 ## Wii U scope
 
 - Capture the Wii U TV output, GamePad output, or both.
 - Capture game audio.
-- Save recordings directly to SD/USB storage.
+- Save recordings directly to selectable SD or USB storage.
 - Prioritize image quality; allow performance to degrade rather than silently lowering configured quality.
-- Record continuously, splitting long sessions into independently finalized AVI/MJPEG files.
+- Record continuously by rotating the capture buffer into independently finalized AVI/MJPEG segments while the next segment continues capturing.
 - Optional GamePad microphone capture, explicitly enabled by the user and **off by default**. Captured microphone audio is saved as a separate mono PCM WAV sidecar next to the AVI; game audio remains in the AVI.
 - A separate WUHB application will later convert recordings to MP4 on the console.
 
@@ -18,7 +18,7 @@ The vWii backend is intentionally out of scope for the first development phase.
 
 ## Current prototype
 
-The inherited code currently provides:
+The current development branch provides:
 
 - Aroma .wps plugin capture hooks.
 - TV/GamePad capture selection.
@@ -27,7 +27,7 @@ The inherited code currently provides:
 - A RAM ring buffer with a short configurable duration.
 - Experimental opt-in GamePad microphone capture through dynamically loaded mic.rpl, with a separate PCM WAV sidecar.
 
-It does **not** yet provide unlimited recording. The existing buffer and batch AVI writer need to be replaced/extended for continuous file streaming and safe segment finalization. Microphone capture is experimental and needs hardware verification, including sample timing and long-session behavior.
+Continuous mode rotates through bounded segments rather than keeping an entire session in RAM. Each segment is written as a separate AVI while the next segment is captured. If storage cannot finish writing before the next segment boundary, frames can still be lost; queueing/back-pressure and sustained-throughput handling remain active development items. Microphone capture is experimental and needs hardware verification, including sample timing, WAV synchronization, and long-session behavior.
 
 ## Planned recording behavior
 
@@ -60,7 +60,7 @@ make clean
 make DEBUG=1
 ```
 
-Output: WiiURecorder.wps
+Output: WiiURecorder.wps\n\nA GitHub Actions build workflow is included and uploads the WPS as a workflow artifact.
 
 Install the plugin at:
 
