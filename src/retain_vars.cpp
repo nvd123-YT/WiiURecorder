@@ -38,6 +38,13 @@ int16_t *gPendingAudioTV __attribute__((section(".data"))) = nullptr;
 size_t   gPendingAudioTVSamps __attribute__((section(".data"))) = 0;
 uint32_t gPendingAudioTVRate __attribute__((section(".data"))) = 0;
 
+int16_t *gDeferredAudioDRC __attribute__((section(".data"))) = nullptr;
+size_t gDeferredAudioDRCSamps __attribute__((section(".data"))) = 0;
+uint32_t gDeferredAudioDRCRate __attribute__((section(".data"))) = 0;
+int16_t *gDeferredAudioTV __attribute__((section(".data"))) = nullptr;
+size_t gDeferredAudioTVSamps __attribute__((section(".data"))) = 0;
+uint32_t gDeferredAudioTVRate __attribute__((section(".data"))) = 0;
+
 uint32_t gButtonCombo __attribute__((section(".data"))) = (uint32_t) SAVE_BUTTON_COMBO_DEFAULT;
 
 WUPSButtonCombo_ComboHandle gButtonComboHandle(nullptr);
