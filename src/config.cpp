@@ -139,6 +139,9 @@ static void multipleValueCallback(ConfigItemMultipleValues *item, uint32_t newVa
         gCaptureResolution = (int32_t) newValue;
         WUPSStorageAPI::Store(item->identifier, gCaptureResolution);
         ApplyCaptureSettings();
+    } else if (id == STORAGE_TARGET_CONFIG_STRING) {
+        gStorageTarget = (int32_t)newValue;
+        WUPSStorageAPI::Store(item->identifier, gStorageTarget);
     } else if (id == CAPTURE_SOURCE_CONFIG_STRING) {
         gCaptureSource = (int32_t) newValue;
         WUPSStorageAPI::Store(item->identifier, gCaptureSource);
@@ -224,7 +227,19 @@ static WUPSConfigAPICallbackStatus ConfigMenuOpenedCallback(WUPSConfigCategoryHa
             qualValues,
             &multipleValueCallback));
 
-            // Capture source
+            // Recording destination
+        constexpr WUPSConfigItemMultipleValues::ValuePair storageValues[] = {
+            {STORAGE_TARGET_SD, "SD card"},
+            {STORAGE_TARGET_USB, "USB storage"},
+        };
+        root.add(WUPSConfigItemMultipleValues::CreateFromValue(
+            STORAGE_TARGET_CONFIG_STRING,
+            "Recording destination",
+            STORAGE_TARGET_CONFIG_DEFAULT, gStorageTarget,
+            storageValues,
+            &multipleValueCallback));
+
+        // Capture source
         constexpr WUPSConfigItemMultipleValues::ValuePair sourceValues[] = {
             {CAPTURE_SOURCE_DRC,  "Gamepad only"},
             {CAPTURE_SOURCE_TV,   "TV only"},
@@ -303,6 +318,8 @@ void InitNotificationModule() {
                                                 (uint32_t) RECORD_COMBO_CONFIG_DEFAULT);
     if (gRecordButtonCombo == 0) gRecordButtonCombo = (uint32_t) RECORD_COMBO_CONFIG_DEFAULT;
 
+    WUPSStorageAPI::GetOrStoreDefault(STORAGE_TARGET_CONFIG_STRING,
+                                      gStorageTarget, STORAGE_TARGET_CONFIG_DEFAULT);
     WUPSStorageAPI::GetOrStoreDefault(RESOLUTION_CONFIG_STRING,
                                       gCaptureResolution, RESOLUTION_CONFIG_DEFAULT);
     WUPSStorageAPI::GetOrStoreDefault(SECONDS_CONFIG_STRING,
@@ -323,6 +340,8 @@ void InitNotificationModule() {
     if (gRingBufferSeconds < 15 || gRingBufferSeconds > RING_BUFFER_SECONDS_MAX)
         gRingBufferSeconds = SECONDS_CONFIG_DEFAULT;
     if (gCaptureSource < 0 || gCaptureSource > 2) gCaptureSource = CAPTURE_SOURCE_CONFIG_DEFAULT;
+    if (gStorageTarget < STORAGE_TARGET_SD || gStorageTarget > STORAGE_TARGET_USB)
+        gStorageTarget = STORAGE_TARGET_CONFIG_DEFAULT;
 
     ApplyCaptureSettings();
 
