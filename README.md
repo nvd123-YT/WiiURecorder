@@ -47,7 +47,7 @@ GamePad microphone capture is a separate opt-in source:
 - Independently initialized and shut down; microphone failure must not stop gameplay recording.
 - Stored separately from game-audio capture in the internal pipeline so later MP4 conversion can offer a mix or separate track.
 
-The Wii U mic.rpl interface is documented, but its work-buffer/sample handling and real-console behavior still need to be validated before enabling capture in a release. See [Wii U implementation notes](docs/WII_U_IMPLEMENTATION.md).
+The Wii U mic.rpl interface has a public WUT header, but sample timing and real-console behavior still need validation before enabling capture in a release. See [Wii U implementation notes](docs/WII_U_IMPLEMENTATION.md).
 
 ## Build
 
