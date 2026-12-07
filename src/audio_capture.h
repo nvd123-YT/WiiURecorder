@@ -15,4 +15,5 @@ void stopAudioCapture();
 void getAudioData(AudioSource src, const int16_t **data, size_t *numSamples, uint32_t *sampleRate);
 uint64_t getAudioWritePos(AudioSource src);
 void clearAudioBuffer();
+void clearMicrophoneAudioBuffer();
 void destroyAudioCapture();
