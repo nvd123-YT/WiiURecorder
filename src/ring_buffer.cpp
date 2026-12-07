@@ -172,6 +172,13 @@ void RingBuffer::freeSlots() {
     OSUnlockMutex(&mMutex);
 }
 
+bool RingBuffer::hasPendingSave() {
+    OSLockMutex(&mMutex);
+    const bool pending = mPendingSave.frames != nullptr;
+    OSUnlockMutex(&mMutex);
+    return pending;
+}
+
 bool RingBuffer::takePendingSave(PendingSave &out) {
     OSLockMutex(&mMutex);
     if (!mPendingSave.frames) {
