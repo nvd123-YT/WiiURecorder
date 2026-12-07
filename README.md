@@ -60,7 +60,9 @@ make clean
 make DEBUG=1
 ```
 
-Output: WiiURecorder.wps\n\nA GitHub Actions build workflow is included and uploads the WPS as a workflow artifact.
+Output: `WiiURecorder.wps`
+
+A GitHub Actions workflow builds the plugin and uploads the WPS as an artifact.
 
 Install the plugin at:
 
