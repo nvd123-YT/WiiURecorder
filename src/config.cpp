@@ -255,7 +255,7 @@ static WUPSConfigAPICallbackStatus ConfigMenuOpenedCallback(WUPSConfigCategoryHa
         // Save on buffer end toggle
         root.add(WUPSConfigItemBoolean::Create(
             SAVE_ON_BUFFER_END_CONFIG_STRING,
-            "Save on buffer end",
+            "Continuous recording (auto-save AVI segments)",
             SAVE_ON_BUFFER_END_DEFAULT, gSaveOnBufferEnd,
             &boolItemCallback));
 
