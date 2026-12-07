@@ -44,13 +44,13 @@ void initAudioCapture() {
             if (ab->buf) { MEMFreeToDefaultHeap(ab->buf); ab->buf = nullptr; }
             ab->buf = (int16_t *) MEMAllocFromDefaultHeapEx(sourceBufSize, 0x40);
             if (!ab->buf) {
-                AUDIO_LOG("source %d ALLOCATION FAILED (%u bytes)!\n", i, (uint32_t)bufSize);
+                AUDIO_LOG("source %d ALLOCATION FAILED (%u bytes)!\\n", i, (uint32_t)sourceBufSize);
                 ab->capacity = 0;
                 continue;
             }
-            memset(ab->buf, 0, bufSize);
-            ab->capacity = bufSize;
-            AUDIO_LOG("source %d allocated %u bytes at %p\n", i, (uint32_t)bufSize, ab->buf);
+            memset(ab->buf, 0, sourceBufSize);
+            ab->capacity = sourceBufSize;
+            AUDIO_LOG("source %d allocated %u bytes at %p\\n", i, (uint32_t)sourceBufSize, (void*)ab->buf);
         }
         ab->writePos = 0;
     }
