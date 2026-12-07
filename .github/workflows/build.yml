@@ -22,12 +22,12 @@ jobs:
           path: WiiURecorder
       - name: Fetch upstream JPEG libraries
         run: |
-          git clone --depth 1 https://github.com/Maschell/StreamingPluginWiiU.git ../StreamingPluginWiiU-master
+          git clone --depth 1 https://github.com/Maschell/StreamingPluginWiiU.git "$GITHUB_WORKSPACE/StreamingPluginWiiU-master"
       - name: Build notification library
         run: |
-          git clone --depth 1 https://github.com/wiiu-env/libnotifications.git ../libnotifications
-          make -C ../libnotifications
-          make -C ../libnotifications install
+          git clone --depth 1 https://github.com/wiiu-env/libnotifications.git "$GITHUB_WORKSPACE/libnotifications"
+          make -C "$GITHUB_WORKSPACE/libnotifications"
+          make -C "$GITHUB_WORKSPACE/libnotifications" install
       - name: Build WiiURecorder
         working-directory: WiiURecorder
         run: |
