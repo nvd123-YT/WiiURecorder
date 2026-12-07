@@ -10,32 +10,23 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container:
-      image: devkitpro/devkitppc:latest
     steps:
-      - name: Install Wii U toolchain packages
-        run: |
-          pacman -Syu --noconfirm
-          pacman -S --noconfirm wut wups wums git make
       - uses: actions/checkout@v4
-        with:
-          path: WiiURecorder
       - name: Fetch upstream JPEG libraries
         run: |
-          git clone --depth 1 https://github.com/Maschell/StreamingPluginWiiU.git "$GITHUB_WORKSPACE/StreamingPluginWiiU-master"
-      - name: Build notification library
+          git clone --depth 1 https://github.com/Maschell/StreamingPluginWiiU.git vendor/StreamingPluginWiiU
+      - name: Build reproducible Wii U toolchain image
+        run: docker build --tag wiiurecorder-builder .
+      - name: Build Aroma plugin
         run: |
-          git clone --depth 1 https://github.com/wiiu-env/libnotifications.git "$GITHUB_WORKSPACE/libnotifications"
-          make -C "$GITHUB_WORKSPACE/libnotifications"
-          make -C "$GITHUB_WORKSPACE/libnotifications" install
-      - name: Build WiiURecorder
-        working-directory: WiiURecorder
-        run: |
-          make clean
-          make
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/project" \
+            --workdir /project \
+            wiiurecorder-builder \
+            sh -lc "make clean && make"
       - name: Upload Aroma plugin
         uses: actions/upload-artifact@v4
         with:
           name: WiiURecorder-wps
-          path: WiiURecorder/WiiURecorder.wps
+          path: WiiURecorder.wps
           if-no-files-found: error
