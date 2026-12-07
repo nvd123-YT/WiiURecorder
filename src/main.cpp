@@ -47,9 +47,9 @@ static void updateAppName() {
     DEBUG_FUNCTION_LINE("App name: \"%s\"\n", gShortNameEn.c_str());
 }
 
-WUPS_PLUGIN_NAME("Screen Capture");
-WUPS_PLUGIN_DESCRIPTION("Capture footage directly on the Wii U.");
-WUPS_PLUGIN_VERSION("v1.0.2");
+WUPS_PLUGIN_NAME("WiiURecorder");
+WUPS_PLUGIN_DESCRIPTION("Record Wii U gameplay and audio directly to SD or USB.");
+WUPS_PLUGIN_VERSION("v0.1.0");
 WUPS_PLUGIN_AUTHOR("SudoTronics");
 WUPS_PLUGIN_LICENSE("GPL");
 
