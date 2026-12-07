@@ -10,6 +10,8 @@ bool gIsInGame __attribute__((section(".data"))) = false;
 bool gEnabled __attribute__((section(".data"))) = false;
 bool gMicEnabled __attribute__((section(".data"))) = false;
 
+int32_t  gStorageTarget __attribute__((section(".data"))) = STORAGE_TARGET_SD;
+
 int32_t  gCaptureResolution   __attribute__((section(".data"))) = RESOLUTION_480x270;
 int32_t  gRingBufferSeconds   __attribute__((section(".data"))) = 30;
 int32_t  gJpegQuality         __attribute__((section(".data"))) = 90;
