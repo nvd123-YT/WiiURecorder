@@ -10,6 +10,7 @@
 #define JPEG_QUALITY_CONFIG_DEFAULT     40
 #define SAVE_ON_BUFFER_END_DEFAULT      false
 #define STOP_ON_AUTO_SAVE_DEFAULT       false
+#define MIC_CAPTURE_DEFAULT              false
 
 #define ENABLED_CONFIG_STRING           "enabled"
 #define BUTTON_COMBO_CONFIG_STRING      "saveCombo"
@@ -20,6 +21,7 @@
 #define JPEG_QUALITY_CONFIG_STRING      "jpegQuality"
 #define SAVE_ON_BUFFER_END_CONFIG_STRING "saveOnBufferEnd"
 #define STOP_ON_AUTO_SAVE_CONFIG_STRING "stopOnAutoSave"
+#define MIC_CAPTURE_CONFIG_STRING        "recordGamePadMicrophone"
 
 #define CAPTURE_SOURCE_CONFIG_DEFAULT   CAPTURE_SOURCE_DRC
 
