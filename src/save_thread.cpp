@@ -177,7 +177,9 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
 		NotificationModule_AddInfoNotification(
 	    "\ue01e ScreenCapture: Saving video to SD card...");
 
-            FSUtils::CreateSubfolder(WIIU_VIDEO_PATH);
+            const char *storageRoot = (gStorageTarget == STORAGE_TARGET_USB)
+                ? WIIU_VIDEO_PATH_USB : WIIU_VIDEO_PATH_SD;
+            FSUtils::CreateSubfolder(storageRoot);
             OSCalendarTime t;
             OSTicksToCalendarTime(OSGetTime(), &t);
             std::string dateStr = string_format(
@@ -185,7 +187,7 @@ static int32_t saveThreadEntry([[maybe_unused]] int argc, const char **argv) {
                 t.tm_year, t.tm_mon + 1, t.tm_mday);
             std::string titleDir = string_format(
                 "%s%016llX (%s)",
-                WIIU_VIDEO_PATH, gTitleID, gShortNameEn.c_str());
+                storageRoot, gTitleID, gShortNameEn.c_str());
             std::string dateDir = string_format(
                 "%s/%s",
                 titleDir.c_str(), dateStr.c_str());
